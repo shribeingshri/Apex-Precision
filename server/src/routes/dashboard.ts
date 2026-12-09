@@ -1,12 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../utils/db';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { assertPermission } from '../services/authorization';
 import { Decimal } from 'decimal.js';
 
 export const dashboardRouter = Router();
 
-dashboardRouter.get('/metrics', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+dashboardRouter.get('/metrics', authenticateToken, requirePermission('VIEW_DASHBOARD'), async (req: Request, res: Response): Promise<void> => {
   try {
+    assertPermission(req.user, 'VIEW_DASHBOARD');
     // 1. Projects Breakdown
     const projects = await prisma.project.findMany({
       where: { isArchived: false },

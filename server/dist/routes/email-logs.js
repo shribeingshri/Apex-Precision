@@ -5,7 +5,7 @@ const express_1 = require("express");
 const db_1 = require("../utils/db");
 const auth_1 = require("../middleware/auth");
 exports.emailLogsRouter = (0, express_1.Router)();
-exports.emailLogsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.emailLogsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_EMAIL_LOGS'), async (req, res) => {
     try {
         const { status, clientId, projectId } = req.query;
         const where = {};

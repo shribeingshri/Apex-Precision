@@ -24,7 +24,12 @@ const TaskCreateSchema = z.object({
   progress: z.number().int().min(0).max(100).default(0),
 });
 
-tasksRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+const TaskStatusUpdateSchema = z.object({
+  status: z.nativeEnum(TaskStatus),
+  progress: z.number().int().min(0).max(100).optional(),
+});
+
+tasksRouter.get('/', authenticateToken, requirePermission('VIEW_TASKS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, projectId, assignedEmployeeId } = req.query;
     const where: any = {};
@@ -99,7 +104,7 @@ tasksRouter.post('/', authenticateToken, requirePermission('MANAGE_TASKS'), asyn
 async function handleTaskStatusUpdate(req: Request, res: Response): Promise<void> {
   try {
     const id = getParamId(req);
-    const { status, progress } = req.body;
+    const { status, progress } = TaskStatusUpdateSchema.parse(req.body);
 
     const task = await prisma.task.update({
       where: { id },
@@ -121,9 +126,13 @@ async function handleTaskStatusUpdate(req: Request, res: Response): Promise<void
 
     res.json(task);
   } catch (err: any) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', details: err.errors });
+      return;
+    }
     res.status(500).json({ error: 'TASK_STATUS_ERROR', message: err.message });
   }
 }
 
-tasksRouter.put('/:id/status', authenticateToken, handleTaskStatusUpdate);
-tasksRouter.patch('/:id/status', authenticateToken, handleTaskStatusUpdate);
+tasksRouter.put('/:id/status', authenticateToken, requirePermission('MANAGE_TASKS'), handleTaskStatusUpdate);
+tasksRouter.patch('/:id/status', authenticateToken, requirePermission('MANAGE_TASKS'), handleTaskStatusUpdate);

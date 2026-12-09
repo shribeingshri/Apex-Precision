@@ -24,10 +24,16 @@ const ExpenseCreateSchema = zod_1.z.object({
     notes: zod_1.z.string().optional(),
     receiptUrl: zod_1.z.string().optional(),
 });
-exports.expensesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.expensesRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_EXPENSES'), async (req, res) => {
     try {
         const { category, approvalStatus, projectId } = req.query;
         const where = {};
+        // Standard employees without approval/finance oversight only view their own submitted expenses
+        if (req.user?.role === 'EMPLOYEE' &&
+            !req.user.permissions.includes('APPROVE_EXPENSES') &&
+            !req.user.permissions.includes('VIEW_INVOICES')) {
+            where.recordedById = req.user.id;
+        }
         if (category && typeof category === 'string' && category !== 'ALL') {
             where.category = category;
         }

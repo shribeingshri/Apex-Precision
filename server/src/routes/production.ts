@@ -21,7 +21,7 @@ const ProductionRecordSchema = z.object({
   notes: z.string().optional(),
 });
 
-productionRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+productionRouter.get('/', authenticateToken, requirePermission('VIEW_PRODUCTION'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { projectId } = req.query;
     const where: any = {};

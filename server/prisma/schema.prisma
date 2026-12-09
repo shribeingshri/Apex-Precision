@@ -156,36 +156,51 @@ enum EmailStatus {
 }
 
 model User {
-  id                  String       @id @default(uuid())
-  email               String       @unique
-  passwordHash        String
-  fullName            String
-  role                Role         @default(EMPLOYEE)
-  isActive            Boolean      @default(true)
-  failedLoginAttempts Int          @default(0)
-  lockedUntil         DateTime?
-  lastLoginAt         DateTime?
-  employeeId          String?      @unique
-  employee            Employee?    @relation(fields: [employeeId], references: [id])
-  activityLogs ActivityLog[]
-  notifications Notification[]
-  createdTasks Task[]       @relation("CreatedTasks")
-  taskComments TaskComment[]
-  approvedExpenses Expense[] @relation("ApprovedExpenses")
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id                        String               @id @default(uuid())
+  email                     String               @unique
+  passwordHash              String
+  fullName                  String
+  role                      Role                 @default(EMPLOYEE)
+  isActive                  Boolean              @default(true)
+  failedLoginAttempts       Int                  @default(0)
+  lockedUntil               DateTime?
+  lastLoginAt               DateTime?
+  passwordChangedAt         DateTime?
+  mfaEnabled                Boolean              @default(false)
+  mfaSecretEncrypted        String?
+  mfaBackupCodes            String[]             @default([])
+  facilityCode              String?
+  departmentScopeId         String?
+  businessUnit              String?
+  customPermissions         String[]             @default([])
+  employeeId                String?              @unique
+  employee                  Employee?            @relation(fields: [employeeId], references: [id])
+  sessions                  Session[]
+  sentInvitations           UserInvitation[]     @relation("InvitedByUser")
+  passwordResetTokens       PasswordResetToken[]
+  permissionChangesAuthored PermissionAuditLog[] @relation("PermissionActor")
+  permissionChangesReceived PermissionAuditLog[] @relation("PermissionTarget")
+  activityLogs              ActivityLog[]
+  notifications             Notification[]
+  createdTasks              Task[]               @relation("CreatedTasks")
+  taskComments              TaskComment[]
+  approvedExpenses          Expense[]            @relation("ApprovedExpenses")
+  createdAt                 DateTime             @default(now())
+  updatedAt                 DateTime             @updatedAt
 
   @@index([email])
   @@index([role])
+  @@index([facilityCode])
 }
 
 model Department {
-  id          String     @id @default(uuid())
-  name        String     @unique
+  id          String           @id @default(uuid())
+  name        String           @unique
   description String?
   employees   Employee[]
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  invitations UserInvitation[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 }
 
 model Employee {
@@ -717,4 +732,82 @@ model SystemSetting {
   value       String
   description String?
   updatedAt   DateTime @updatedAt
+}
+
+model Session {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenFamily       String    @default(uuid())
+  refreshTokenHash  String    @unique
+  previousTokenHash String?
+  ipAddress         String?
+  userAgent         String?
+  expiresAt         DateTime
+  lastUsedAt        DateTime  @default(now())
+  revokedAt         DateTime?
+  revokeReason      String?
+  createdAt         DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenFamily])
+  @@index([expiresAt])
+}
+
+model UserInvitation {
+  id           String      @id @default(uuid())
+  email        String
+  fullName     String
+  role         Role        @default(EMPLOYEE)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  designation  String?
+  facilityCode String?
+  businessUnit String?
+  tokenHash    String      @unique
+  invitedById  String
+  invitedBy    User        @relation("InvitedByUser", fields: [invitedById], references: [id])
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  ipAddress String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PermissionAuditLog {
+  id             String   @id @default(uuid())
+  actorId        String?
+  actor          User?    @relation("PermissionActor", fields: [actorId], references: [id])
+  actorEmail     String
+  targetUserId   String?
+  targetUser     User?    @relation("PermissionTarget", fields: [targetUserId], references: [id])
+  targetEmail    String
+  action         String
+  previousRole   Role?
+  newRole        Role?
+  previousScopes String?
+  newScopes      String?
+  reason         String?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  @@index([targetUserId])
+  @@index([actorId])
+  @@index([createdAt])
 }

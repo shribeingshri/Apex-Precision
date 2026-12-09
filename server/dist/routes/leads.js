@@ -28,7 +28,7 @@ const LeadCreateSchema = zod_1.z.object({
     notes: zod_1.z.string().optional(),
     status: zod_1.z.nativeEnum(client_1.LeadStatus).optional(),
 });
-exports.leadsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_LEADS'), async (req, res) => {
+exports.leadsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_LEADS'), async (req, res) => {
     try {
         const { status, search } = req.query;
         const where = {};
@@ -61,7 +61,7 @@ exports.leadsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermiss
         res.status(500).json({ error: 'LEADS_ERROR', message: err.message });
     }
 });
-exports.leadsRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_LEADS'), async (req, res) => {
+exports.leadsRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_LEADS'), async (req, res) => {
     try {
         const id = getParamId(req);
         const lead = await db_1.prisma.lead.findUnique({

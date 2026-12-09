@@ -7,8 +7,10 @@ const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
 const morgan_1 = __importDefault(require("morgan"));
-const dotenv_1 = __importDefault(require("dotenv"));
 const path_1 = __importDefault(require("path"));
+const env_1 = require("./config/env");
+const rateLimit_1 = require("./middleware/rateLimit");
+const security_1 = require("./middleware/security");
 const auth_1 = require("./routes/auth");
 const dashboard_1 = require("./routes/dashboard");
 const leads_1 = require("./routes/leads");
@@ -31,19 +33,59 @@ const reports_1 = require("./routes/reports");
 const export_1 = require("./routes/export");
 const settings_1 = require("./routes/settings");
 const error_1 = require("./middleware/error");
-dotenv_1.default.config();
 const app = (0, express_1.default)();
-const PORT = process.env.PORT || 5001;
-// Global Middleware
+const PORT = env_1.env.port;
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+// Security Headers
 app.use((0, helmet_1.default)({
-    contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false,
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-    hsts: false,
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            imgSrc: ["'self'", 'data:', 'https:'],
+            connectSrc: ["'self'"],
+            frameAncestors: ["'none'"],
+            objectSrc: ["'none'"],
+        },
+    },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hsts: env_1.env.isProduction
+        ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+        : false,
+    crossOriginResourcePolicy: { policy: 'same-origin' },
 }));
-app.use((0, cors_1.default)({ origin: true, credentials: true }));
-app.use(express_1.default.json());
-app.use((0, morgan_1.default)('dev'));
+// Strict Origin Allowlist CORS
+app.use((0, cors_1.default)({
+    origin: (origin, callback) => {
+        // Allow non-browser / same-origin requests with no Origin header
+        if (!origin) {
+            callback(null, true);
+            return;
+        }
+        if (env_1.env.corsOrigins.includes(origin) || (!env_1.env.isProduction && origin.startsWith('http://localhost:'))) {
+            callback(null, true);
+            return;
+        }
+        callback(Object.assign(new Error('Origin not permitted by CORS policy'), { status: 403, code: 'CORS_FORBIDDEN' }));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+}));
+app.use(express_1.default.json({ limit: '256kb' }));
+app.use(security_1.sanitizeRequestInputs);
+if (env_1.env.nodeEnv !== 'test') {
+    app.use((0, morgan_1.default)(env_1.env.isProduction ? 'combined' : 'dev'));
+}
+// Baseline API Rate Limiter
+app.use('/api', (0, rateLimit_1.createRateLimiter)({
+    windowMs: 60 * 1000,
+    max: 300,
+    keyPrefix: 'api-global',
+}));
 // API Route Mounts
 app.use('/api/auth', auth_1.authRouter);
 app.use('/api/dashboard', dashboard_1.dashboardRouter);
@@ -66,11 +108,10 @@ app.use('/api/activity', activity_1.activityRouter);
 app.use('/api/reports', reports_1.reportsRouter);
 app.use('/api/export', export_1.exportRouter);
 app.use('/api/settings', settings_1.settingsRouter);
-// Root healthcheck
-app.get('/api/health', (req, res) => {
+// Root healthcheck (minimal non-sensitive payload)
+app.get('/api/health', (_req, res) => {
     res.json({
         status: 'ONLINE',
-        system: 'Manufacturing ERP Management System',
         timestamp: new Date().toISOString(),
     });
 });
@@ -109,9 +150,9 @@ if (!process.env.VERCEL) {
 }
 // Central Error Handler
 app.use(error_1.errorHandler);
-if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
+if (env_1.env.nodeEnv !== 'test' && !process.env.VERCEL) {
     app.listen(PORT, () => {
-        console.log(`[Manufacturing ERP] Server running on port ${PORT}`);
+        console.log(`[Manufacturing ERP] Server running on port ${PORT} (${env_1.env.nodeEnv})`);
     });
 }
 exports.default = app;

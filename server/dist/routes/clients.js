@@ -23,7 +23,7 @@ const ClientSchema = zod_1.z.object({
     accountManagerId: zod_1.z.string().optional(),
     status: zod_1.z.nativeEnum(client_1.ClientStatus).optional(),
 });
-exports.clientsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_CLIENTS'), async (req, res) => {
+exports.clientsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_CLIENTS'), async (req, res) => {
     try {
         const { search, includeArchived } = req.query;
         const where = {};
@@ -60,7 +60,7 @@ exports.clientsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermi
         res.status(500).json({ error: 'CLIENTS_FETCH_ERROR', message: err.message });
     }
 });
-exports.clientsRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_CLIENTS'), async (req, res) => {
+exports.clientsRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_CLIENTS'), async (req, res) => {
     try {
         const id = getParamId(req);
         const client = await db_1.prisma.client.findUnique({
@@ -186,7 +186,7 @@ exports.clientsRouter.put('/:id', auth_1.authenticateToken, (0, auth_1.requirePe
         res.status(500).json({ error: 'CLIENT_UPDATE_ERROR', message: err.message });
     }
 });
-exports.clientsRouter.post('/:id/archive', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_CLIENTS'), async (req, res) => {
+exports.clientsRouter.post('/:id/archive', auth_1.authenticateToken, (0, auth_1.requirePermission)('ARCHIVE_CLIENTS'), async (req, res) => {
     try {
         const id = getParamId(req);
         const updated = await db_1.prisma.client.update({
@@ -211,7 +211,7 @@ exports.clientsRouter.post('/:id/archive', auth_1.authenticateToken, (0, auth_1.
         res.status(500).json({ error: 'ARCHIVE_ERROR', message: err.message });
     }
 });
-exports.clientsRouter.post('/:id/restore', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_CLIENTS'), async (req, res) => {
+exports.clientsRouter.post('/:id/restore', auth_1.authenticateToken, (0, auth_1.requirePermission)('ARCHIVE_CLIENTS'), async (req, res) => {
     try {
         const id = getParamId(req);
         const updated = await db_1.prisma.client.update({

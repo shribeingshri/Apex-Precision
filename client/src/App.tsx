@@ -41,6 +41,14 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
+const DefaultLanding: React.FC = () => {
+  const { hasPermission } = useAuth();
+  if (hasPermission('VIEW_DASHBOARD')) {
+    return <Dashboard />;
+  }
+  return <Navigate to="/tasks" replace />;
+};
+
 export const App: React.FC = () => {
   return (
     <AuthProvider>
@@ -56,7 +64,7 @@ export const App: React.FC = () => {
               </ProtectedRoute>
             }
           >
-            <Route index element={<Dashboard />} />
+            <Route index element={<DefaultLanding />} />
             <Route path="leads" element={<Leads />} />
             <Route path="clients" element={<Clients />} />
             <Route path="projects" element={<Projects />} />

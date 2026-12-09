@@ -12,6 +12,10 @@ export interface User {
   email: string;
   fullName: string;
   role: Role;
+  mfaEnabled?: boolean;
+  facilityCode?: string | null;
+  departmentScopeId?: string | null;
+  businessUnit?: string | null;
   permissions: string[];
   employee?: {
     id: string;

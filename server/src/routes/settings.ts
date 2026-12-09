@@ -1,12 +1,14 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../utils/db';
-import { authenticateToken, requireRole } from '../middleware/auth';
-import { Role } from '@prisma/client';
+import { authenticateToken, requirePermission } from '../middleware/auth';
+import { z } from 'zod';
 import { logActivity } from '../utils/audit';
 
 export const settingsRouter = Router();
 
-settingsRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+const SettingEntryValueSchema = z.union([z.string().max(1000), z.number(), z.boolean()]);
+
+settingsRouter.get('/', authenticateToken, requirePermission('VIEW_SETTINGS'), async (_req: Request, res: Response): Promise<void> => {
   try {
     const settings = await prisma.systemSetting.findMany({
       orderBy: { key: 'asc' },
@@ -21,9 +23,11 @@ settingsRouter.get('/', authenticateToken, async (req: Request, res: Response): 
   }
 });
 
-settingsRouter.post('/', authenticateToken, requireRole([Role.SUPER_ADMIN, Role.MANAGEMENT]), async (req: Request, res: Response): Promise<void> => {
+settingsRouter.post('/', authenticateToken, requirePermission('MANAGE_SETTINGS'), async (req: Request, res: Response): Promise<void> => {
   try {
-    const entries = Object.entries(req.body || {});
+    const bodySchema = z.record(z.string().min(1).max(100), SettingEntryValueSchema);
+    const parsed = bodySchema.parse(req.body || {});
+    const entries = Object.entries(parsed);
     for (const [key, value] of entries) {
       if (value === undefined || value === null) continue;
       await prisma.systemSetting.upsert({
@@ -45,11 +49,15 @@ settingsRouter.post('/', authenticateToken, requireRole([Role.SUPER_ADMIN, Role.
 
     res.json({ success: true, updated: entries.length });
   } catch (err: any) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: 'VALIDATION_ERROR', details: err.errors });
+      return;
+    }
     res.status(500).json({ error: 'SETTING_UPDATE_ERROR', message: err.message });
   }
 });
 
-settingsRouter.put('/:key', authenticateToken, requireRole([Role.SUPER_ADMIN, Role.MANAGEMENT]), async (req: Request, res: Response): Promise<void> => {
+settingsRouter.put('/:key', authenticateToken, requirePermission('MANAGE_SETTINGS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { value, description } = req.body;
     const rawKey = req.params.key;

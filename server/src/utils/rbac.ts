@@ -1,121 +1,259 @@
 import { Role } from '@prisma/client';
 
 export type Permission =
+  // Dashboard, Reports, Exports & Telemetry
   | 'VIEW_DASHBOARD'
   | 'VIEW_REPORTS'
+  | 'EXPORT_DATA'
+  | 'VIEW_ACTIVITY_LOGS'
+  | 'VIEW_EMAIL_LOGS'
+  // Leads & Clients
+  | 'VIEW_LEADS'
   | 'MANAGE_LEADS'
+  | 'DELETE_LEADS'
+  | 'VIEW_CLIENTS'
   | 'MANAGE_CLIENTS'
+  | 'ARCHIVE_CLIENTS'
+  // Projects & Shop-Floor Operations
+  | 'VIEW_PROJECTS'
   | 'MANAGE_PROJECTS'
+  | 'DELETE_PROJECTS'
+  | 'VIEW_PRODUCTION'
   | 'RECORD_PRODUCTION'
+  | 'VIEW_QUALITY'
   | 'RECORD_QUALITY'
+  | 'APPROVE_QUALITY'
+  | 'VIEW_DELIVERY'
   | 'MANAGE_DELIVERY'
+  // Finance, Expenses, Payroll & Retainers
+  | 'VIEW_INVOICES'
   | 'MANAGE_INVOICES'
+  | 'EXPORT_FINANCE'
+  | 'VIEW_PAYMENTS'
   | 'RECORD_PAYMENTS'
+  | 'REVERSE_PAYMENTS'
+  | 'VIEW_EXPENSES'
   | 'MANAGE_EXPENSES'
   | 'APPROVE_EXPENSES'
   | 'VIEW_PAYROLL'
   | 'MANAGE_PAYROLL'
+  | 'APPROVE_PAYROLL'
+  | 'VIEW_RETAINERS'
   | 'MANAGE_RETAINERS'
+  // Workforce, Tasks, Comms & Administration
+  | 'VIEW_EMPLOYEES'
   | 'MANAGE_EMPLOYEES'
+  | 'VIEW_TASKS'
   | 'MANAGE_TASKS'
+  | 'VIEW_MESSAGES'
   | 'SEND_MESSAGES'
-  | 'VIEW_ACTIVITY_LOGS'
+  | 'VIEW_SETTINGS'
   | 'MANAGE_SETTINGS'
+  | 'VIEW_USERS'
   | 'MANAGE_USERS';
 
+export const ALL_PERMISSIONS: readonly Permission[] = [
+  'VIEW_DASHBOARD',
+  'VIEW_REPORTS',
+  'EXPORT_DATA',
+  'VIEW_ACTIVITY_LOGS',
+  'VIEW_EMAIL_LOGS',
+  'VIEW_LEADS',
+  'MANAGE_LEADS',
+  'DELETE_LEADS',
+  'VIEW_CLIENTS',
+  'MANAGE_CLIENTS',
+  'ARCHIVE_CLIENTS',
+  'VIEW_PROJECTS',
+  'MANAGE_PROJECTS',
+  'DELETE_PROJECTS',
+  'VIEW_PRODUCTION',
+  'RECORD_PRODUCTION',
+  'VIEW_QUALITY',
+  'RECORD_QUALITY',
+  'APPROVE_QUALITY',
+  'VIEW_DELIVERY',
+  'MANAGE_DELIVERY',
+  'VIEW_INVOICES',
+  'MANAGE_INVOICES',
+  'EXPORT_FINANCE',
+  'VIEW_PAYMENTS',
+  'RECORD_PAYMENTS',
+  'REVERSE_PAYMENTS',
+  'VIEW_EXPENSES',
+  'MANAGE_EXPENSES',
+  'APPROVE_EXPENSES',
+  'VIEW_PAYROLL',
+  'MANAGE_PAYROLL',
+  'APPROVE_PAYROLL',
+  'VIEW_RETAINERS',
+  'MANAGE_RETAINERS',
+  'VIEW_EMPLOYEES',
+  'MANAGE_EMPLOYEES',
+  'VIEW_TASKS',
+  'MANAGE_TASKS',
+  'VIEW_MESSAGES',
+  'SEND_MESSAGES',
+  'VIEW_SETTINGS',
+  'MANAGE_SETTINGS',
+  'VIEW_USERS',
+  'MANAGE_USERS',
+] as const;
+
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  SUPER_ADMIN: [
-    'VIEW_DASHBOARD',
-    'VIEW_REPORTS',
-    'MANAGE_LEADS',
-    'MANAGE_CLIENTS',
-    'MANAGE_PROJECTS',
-    'RECORD_PRODUCTION',
-    'RECORD_QUALITY',
-    'MANAGE_DELIVERY',
-    'MANAGE_INVOICES',
-    'RECORD_PAYMENTS',
-    'MANAGE_EXPENSES',
-    'APPROVE_EXPENSES',
-    'VIEW_PAYROLL',
-    'MANAGE_PAYROLL',
-    'MANAGE_RETAINERS',
-    'MANAGE_EMPLOYEES',
-    'MANAGE_TASKS',
-    'SEND_MESSAGES',
-    'VIEW_ACTIVITY_LOGS',
-    'MANAGE_SETTINGS',
-    'MANAGE_USERS',
-  ],
+  SUPER_ADMIN: [...ALL_PERMISSIONS],
   MANAGEMENT: [
     'VIEW_DASHBOARD',
     'VIEW_REPORTS',
-    'MANAGE_LEADS',
-    'MANAGE_CLIENTS',
-    'MANAGE_PROJECTS',
-    'RECORD_PRODUCTION',
-    'RECORD_QUALITY',
-    'MANAGE_DELIVERY',
-    'MANAGE_INVOICES',
-    'RECORD_PAYMENTS',
-    'MANAGE_EXPENSES',
-    'VIEW_PAYROLL',
-    'MANAGE_RETAINERS',
-    'MANAGE_EMPLOYEES',
-    'MANAGE_TASKS',
-    'SEND_MESSAGES',
+    'EXPORT_DATA',
     'VIEW_ACTIVITY_LOGS',
+    'VIEW_EMAIL_LOGS',
+    'VIEW_LEADS',
+    'MANAGE_LEADS',
+    'VIEW_CLIENTS',
+    'MANAGE_CLIENTS',
+    'ARCHIVE_CLIENTS',
+    'VIEW_PROJECTS',
+    'MANAGE_PROJECTS',
+    'VIEW_PRODUCTION',
+    'RECORD_PRODUCTION',
+    'VIEW_QUALITY',
+    'RECORD_QUALITY',
+    'APPROVE_QUALITY',
+    'VIEW_DELIVERY',
+    'MANAGE_DELIVERY',
+    'VIEW_INVOICES',
+    'MANAGE_INVOICES',
+    'EXPORT_FINANCE',
+    'VIEW_PAYMENTS',
+    'RECORD_PAYMENTS',
+    'VIEW_EXPENSES',
+    'MANAGE_EXPENSES',
+    'APPROVE_EXPENSES',
+    'VIEW_PAYROLL',
+    'VIEW_RETAINERS',
+    'MANAGE_RETAINERS',
+    'VIEW_EMPLOYEES',
+    'MANAGE_EMPLOYEES',
+    'VIEW_TASKS',
+    'MANAGE_TASKS',
+    'VIEW_MESSAGES',
+    'SEND_MESSAGES',
+    'VIEW_SETTINGS',
+    'VIEW_USERS',
   ],
   FINANCE_MANAGER: [
     'VIEW_DASHBOARD',
     'VIEW_REPORTS',
+    'EXPORT_DATA',
+    'EXPORT_FINANCE',
+    'VIEW_ACTIVITY_LOGS',
+    'VIEW_EMAIL_LOGS',
+    'VIEW_CLIENTS',
     'MANAGE_CLIENTS',
+    'VIEW_PROJECTS',
+    'VIEW_INVOICES',
     'MANAGE_INVOICES',
+    'VIEW_PAYMENTS',
     'RECORD_PAYMENTS',
+    'REVERSE_PAYMENTS',
+    'VIEW_EXPENSES',
     'MANAGE_EXPENSES',
+    'APPROVE_EXPENSES',
     'VIEW_PAYROLL',
     'MANAGE_PAYROLL',
+    'APPROVE_PAYROLL',
+    'VIEW_RETAINERS',
     'MANAGE_RETAINERS',
-    'VIEW_ACTIVITY_LOGS',
+    'VIEW_EMPLOYEES',
+    'VIEW_MESSAGES',
     'SEND_MESSAGES',
+    'VIEW_SETTINGS',
   ],
   PROJECT_MANAGER: [
     'VIEW_DASHBOARD',
-    'MANAGE_PROJECTS',
-    'RECORD_PRODUCTION',
-    'RECORD_QUALITY',
-    'MANAGE_DELIVERY',
-    'MANAGE_EXPENSES',
-    'MANAGE_TASKS',
-    'SEND_MESSAGES',
+    'EXPORT_DATA',
     'VIEW_ACTIVITY_LOGS',
+    'VIEW_EMAIL_LOGS',
+    'VIEW_CLIENTS',
+    'VIEW_PROJECTS',
+    'MANAGE_PROJECTS',
+    'VIEW_PRODUCTION',
+    'RECORD_PRODUCTION',
+    'VIEW_QUALITY',
+    'RECORD_QUALITY',
+    'APPROVE_QUALITY',
+    'VIEW_DELIVERY',
+    'MANAGE_DELIVERY',
+    'VIEW_EXPENSES',
+    'MANAGE_EXPENSES',
+    'VIEW_EMPLOYEES',
+    'VIEW_TASKS',
+    'MANAGE_TASKS',
+    'VIEW_MESSAGES',
+    'SEND_MESSAGES',
   ],
   SALES_MANAGER: [
     'VIEW_DASHBOARD',
-    'MANAGE_LEADS',
-    'MANAGE_CLIENTS',
-    'MANAGE_RETAINERS',
-    'MANAGE_EXPENSES',
-    'SEND_MESSAGES',
     'VIEW_ACTIVITY_LOGS',
+    'VIEW_EMAIL_LOGS',
+    'VIEW_LEADS',
+    'MANAGE_LEADS',
+    'VIEW_CLIENTS',
+    'MANAGE_CLIENTS',
+    'ARCHIVE_CLIENTS',
+    'VIEW_PROJECTS',
+    'VIEW_INVOICES',
+    'VIEW_RETAINERS',
+    'MANAGE_RETAINERS',
+    'VIEW_EXPENSES',
+    'MANAGE_EXPENSES',
+    'VIEW_MESSAGES',
+    'SEND_MESSAGES',
   ],
   OPERATIONS_STAFF: [
+    'VIEW_DASHBOARD',
+    'VIEW_PROJECTS',
+    'VIEW_PRODUCTION',
     'RECORD_PRODUCTION',
+    'VIEW_QUALITY',
     'RECORD_QUALITY',
+    'VIEW_DELIVERY',
     'MANAGE_DELIVERY',
+    'VIEW_EXPENSES',
     'MANAGE_EXPENSES',
+    'VIEW_TASKS',
     'MANAGE_TASKS',
+    'VIEW_MESSAGES',
     'SEND_MESSAGES',
   ],
   EMPLOYEE: [
-    'MANAGE_EXPENSES',
+    'VIEW_TASKS',
     'MANAGE_TASKS',
+    'VIEW_EXPENSES',
+    'MANAGE_EXPENSES',
+    'VIEW_MESSAGES',
     'SEND_MESSAGES',
   ],
 };
 
-export function hasPermission(role: Role, permission: Permission): boolean {
-  const allowed = ROLE_PERMISSIONS[role];
-  return allowed ? allowed.includes(permission) : false;
+export function resolvePermissions(role: Role, customPermissions?: string[] | null): Permission[] {
+  const base = new Set<Permission>(ROLE_PERMISSIONS[role] || []);
+  if (Array.isArray(customPermissions)) {
+    for (const perm of customPermissions) {
+      if ((ALL_PERMISSIONS as readonly string[]).includes(perm)) {
+        base.add(perm as Permission);
+      }
+    }
+  }
+  return Array.from(base);
 }
 
+export function hasPermission(
+  role: Role,
+  permission: Permission,
+  customPermissions?: string[] | null
+): boolean {
+  const effective = resolvePermissions(role, customPermissions);
+  return effective.includes(permission);
+}

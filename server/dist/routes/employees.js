@@ -5,6 +5,7 @@ const express_1 = require("express");
 const zod_1 = require("zod");
 const db_1 = require("../utils/db");
 const auth_1 = require("../middleware/auth");
+const authorization_1 = require("../services/authorization");
 const audit_1 = require("../utils/audit");
 exports.employeesRouter = (0, express_1.Router)();
 const EmployeeSchema = zod_1.z.object({
@@ -17,11 +18,15 @@ const EmployeeSchema = zod_1.z.object({
     joiningDate: zod_1.z.string(),
     basicSalary: zod_1.z.number().nonnegative().optional(),
 });
-exports.employeesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.employeesRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_EMPLOYEES'), async (req, res) => {
     try {
+        (0, authorization_1.assertPermission)(req.user, 'VIEW_EMPLOYEES');
         const { departmentId, search } = req.query;
         const where = {};
-        if (departmentId && typeof departmentId === 'string') {
+        if (req.user?.departmentScopeId && !['SUPER_ADMIN', 'MANAGEMENT'].includes(req.user.role)) {
+            where.departmentId = req.user.departmentScopeId;
+        }
+        else if (departmentId && typeof departmentId === 'string') {
             where.departmentId = departmentId;
         }
         if (search && typeof search === 'string') {
@@ -37,6 +42,7 @@ exports.employeesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
             include: {
                 department: true,
                 manager: { select: { id: true, name: true } },
+                user: { select: { id: true, email: true, role: true, isActive: true, mfaEnabled: true } },
                 _count: {
                     select: {
                         tasks: { where: { status: { in: ['TODO', 'IN_PROGRESS'] } } },
@@ -60,7 +66,7 @@ exports.employeesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'EMPLOYEES_FETCH_ERROR', message: err.message });
     }
 });
-exports.employeesRouter.get('/departments', auth_1.authenticateToken, async (req, res) => {
+exports.employeesRouter.get('/departments', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_EMPLOYEES'), async (_req, res) => {
     try {
         const departments = await db_1.prisma.department.findMany({
             include: {
@@ -74,9 +80,11 @@ exports.employeesRouter.get('/departments', auth_1.authenticateToken, async (req
         res.status(500).json({ error: 'DEPARTMENTS_ERROR', message: err.message });
     }
 });
-exports.employeesRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_EMPLOYEES'), async (req, res) => {
+exports.employeesRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_EMPLOYEES'), async (req, res, next) => {
     try {
+        (0, authorization_1.assertPermission)(req.user, 'MANAGE_EMPLOYEES');
         const data = EmployeeSchema.parse(req.body);
+        (0, authorization_1.assertOrganizationalScope)(req.user, { departmentId: data.departmentId });
         const count = await db_1.prisma.employee.count();
         const employeeCode = `EMP-${String(count + 1).padStart(3, '0')}`;
         const newEmp = await db_1.prisma.employee.create({
@@ -106,6 +114,10 @@ exports.employeesRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePe
     catch (err) {
         if (err instanceof zod_1.z.ZodError) {
             res.status(400).json({ error: 'VALIDATION_ERROR', details: err.errors });
+            return;
+        }
+        if (err?.status === 403) {
+            next(err);
             return;
         }
         res.status(500).json({ error: 'EMPLOYEE_CREATE_ERROR', message: err.message });

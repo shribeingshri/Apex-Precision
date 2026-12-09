@@ -23,7 +23,11 @@ const TaskCreateSchema = zod_1.z.object({
     status: zod_1.z.nativeEnum(client_1.TaskStatus).default(client_1.TaskStatus.TODO),
     progress: zod_1.z.number().int().min(0).max(100).default(0),
 });
-exports.tasksRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+const TaskStatusUpdateSchema = zod_1.z.object({
+    status: zod_1.z.nativeEnum(client_1.TaskStatus),
+    progress: zod_1.z.number().int().min(0).max(100).optional(),
+});
+exports.tasksRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_TASKS'), async (req, res) => {
     try {
         const { status, projectId, assignedEmployeeId } = req.query;
         const where = {};
@@ -93,7 +97,7 @@ exports.tasksRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePermis
 async function handleTaskStatusUpdate(req, res) {
     try {
         const id = getParamId(req);
-        const { status, progress } = req.body;
+        const { status, progress } = TaskStatusUpdateSchema.parse(req.body);
         const task = await db_1.prisma.task.update({
             where: { id },
             data: {
@@ -113,8 +117,12 @@ async function handleTaskStatusUpdate(req, res) {
         res.json(task);
     }
     catch (err) {
+        if (err instanceof zod_1.z.ZodError) {
+            res.status(400).json({ error: 'VALIDATION_ERROR', details: err.errors });
+            return;
+        }
         res.status(500).json({ error: 'TASK_STATUS_ERROR', message: err.message });
     }
 }
-exports.tasksRouter.put('/:id/status', auth_1.authenticateToken, handleTaskStatusUpdate);
-exports.tasksRouter.patch('/:id/status', auth_1.authenticateToken, handleTaskStatusUpdate);
+exports.tasksRouter.put('/:id/status', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_TASKS'), handleTaskStatusUpdate);
+exports.tasksRouter.patch('/:id/status', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_TASKS'), handleTaskStatusUpdate);

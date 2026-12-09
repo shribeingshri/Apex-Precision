@@ -22,7 +22,7 @@ const RetainerSchema = z.object({
   notes: z.string().optional(),
 });
 
-retainersRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+retainersRouter.get('/', authenticateToken, requirePermission('VIEW_RETAINERS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, clientId } = req.query;
     const where: any = {};

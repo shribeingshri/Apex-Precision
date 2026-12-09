@@ -1,11 +1,11 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../utils/db';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 import { EmailStatus } from '@prisma/client';
 
 export const emailLogsRouter = Router();
 
-emailLogsRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+emailLogsRouter.get('/', authenticateToken, requirePermission('VIEW_EMAIL_LOGS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, clientId, projectId } = req.query;
     const where: any = {};

@@ -21,7 +21,7 @@ const ProductionRecordSchema = zod_1.z.object({
     otherCost: zod_1.z.number().nonnegative().default(0),
     notes: zod_1.z.string().optional(),
 });
-exports.productionRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.productionRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_PRODUCTION'), async (req, res) => {
     try {
         const { projectId } = req.query;
         const where = {};

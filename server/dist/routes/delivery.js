@@ -24,7 +24,7 @@ const DeliveryCreateSchema = zod_1.z.object({
     status: zod_1.z.nativeEnum(client_1.DeliveryStatus).default(client_1.DeliveryStatus.PLANNED),
     notes: zod_1.z.string().optional(),
 });
-exports.deliveryRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.deliveryRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_DELIVERY'), async (req, res) => {
     try {
         const { projectId, status, clientId } = req.query;
         const where = {};

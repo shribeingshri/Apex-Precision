@@ -24,7 +24,7 @@ const ClientSchema = z.object({
   status: z.nativeEnum(ClientStatus).optional(),
 });
 
-clientsRouter.get('/', authenticateToken, requirePermission('MANAGE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
+clientsRouter.get('/', authenticateToken, requirePermission('VIEW_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { search, includeArchived } = req.query;
     const where: any = {};
@@ -65,7 +65,7 @@ clientsRouter.get('/', authenticateToken, requirePermission('MANAGE_CLIENTS'), a
   }
 });
 
-clientsRouter.get('/:id', authenticateToken, requirePermission('MANAGE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
+clientsRouter.get('/:id', authenticateToken, requirePermission('VIEW_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const client = await prisma.client.findUnique({
@@ -201,7 +201,7 @@ clientsRouter.put('/:id', authenticateToken, requirePermission('MANAGE_CLIENTS')
   }
 });
 
-clientsRouter.post('/:id/archive', authenticateToken, requirePermission('MANAGE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
+clientsRouter.post('/:id/archive', authenticateToken, requirePermission('ARCHIVE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const updated = await prisma.client.update({
@@ -228,7 +228,7 @@ clientsRouter.post('/:id/archive', authenticateToken, requirePermission('MANAGE_
   }
 });
 
-clientsRouter.post('/:id/restore', authenticateToken, requirePermission('MANAGE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
+clientsRouter.post('/:id/restore', authenticateToken, requirePermission('ARCHIVE_CLIENTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const updated = await prisma.client.update({

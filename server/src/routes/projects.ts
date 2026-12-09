@@ -31,7 +31,7 @@ const ProjectCreateSchema = z.object({
   assignedEmployeeIds: z.array(z.string()).optional(),
 });
 
-projectsRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+projectsRouter.get('/', authenticateToken, requirePermission('VIEW_PROJECTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, clientId, search, includeArchived } = req.query;
     const where: any = {};
@@ -109,7 +109,7 @@ projectsRouter.get('/', authenticateToken, async (req: Request, res: Response): 
   }
 });
 
-projectsRouter.get('/:id', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+projectsRouter.get('/:id', authenticateToken, requirePermission('VIEW_PROJECTS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const project = await prisma.project.findUnique({

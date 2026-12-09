@@ -2,9 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
-import dotenv from 'dotenv';
 import path from 'path';
 
+import { env } from './config/env';
+import { createRateLimiter } from './middleware/rateLimit';
+import { sanitizeRequestInputs } from './middleware/security';
 import { authRouter } from './routes/auth';
 import { dashboardRouter } from './routes/dashboard';
 import { leadsRouter } from './routes/leads';
@@ -28,23 +30,72 @@ import { exportRouter } from './routes/export';
 import { settingsRouter } from './routes/settings';
 import { errorHandler } from './middleware/error';
 
-dotenv.config();
-
 const app = express();
-const PORT = process.env.PORT || 5001;
+const PORT = env.port;
 
-// Global Middleware
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+// Security Headers
 app.use(
   helmet({
-    contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false,
-    crossOriginResourcePolicy: { policy: 'cross-origin' },
-    hsts: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+      },
+    },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    hsts: env.isProduction
+      ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+      : false,
+    crossOriginResourcePolicy: { policy: 'same-origin' },
   })
 );
-app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
-app.use(morgan('dev'));
+
+// Strict Origin Allowlist CORS
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow non-browser / same-origin requests with no Origin header
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      if (env.corsOrigins.includes(origin) || (!env.isProduction && origin.startsWith('http://localhost:'))) {
+        callback(null, true);
+        return;
+      }
+      callback(Object.assign(new Error('Origin not permitted by CORS policy'), { status: 403, code: 'CORS_FORBIDDEN' }));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  })
+);
+
+app.use(express.json({ limit: '256kb' }));
+app.use(sanitizeRequestInputs);
+
+if (env.nodeEnv !== 'test') {
+  app.use(morgan(env.isProduction ? 'combined' : 'dev'));
+}
+
+// Baseline API Rate Limiter
+app.use(
+  '/api',
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 300,
+    keyPrefix: 'api-global',
+  })
+);
 
 // API Route Mounts
 app.use('/api/auth', authRouter);
@@ -69,11 +120,10 @@ app.use('/api/reports', reportsRouter);
 app.use('/api/export', exportRouter);
 app.use('/api/settings', settingsRouter);
 
-// Root healthcheck
-app.get('/api/health', (req, res) => {
+// Root healthcheck (minimal non-sensitive payload)
+app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ONLINE',
-    system: 'Manufacturing ERP Management System',
     timestamp: new Date().toISOString(),
   });
 });
@@ -119,11 +169,10 @@ if (!process.env.VERCEL) {
 // Central Error Handler
 app.use(errorHandler);
 
-if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
+if (env.nodeEnv !== 'test' && !process.env.VERCEL) {
   app.listen(PORT, () => {
-    console.log(`[Manufacturing ERP] Server running on port ${PORT}`);
+    console.log(`[Manufacturing ERP] Server running on port ${PORT} (${env.nodeEnv})`);
   });
 }
 
 export default app;
-

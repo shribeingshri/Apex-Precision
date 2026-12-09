@@ -31,7 +31,7 @@ const InvoiceCreateSchema = z.object({
   notes: z.string().optional(),
 });
 
-invoicesRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+invoicesRouter.get('/', authenticateToken, requirePermission('VIEW_INVOICES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { clientId, projectId, status } = req.query;
     const where: any = {};
@@ -58,7 +58,7 @@ invoicesRouter.get('/', authenticateToken, async (req: Request, res: Response): 
   }
 });
 
-invoicesRouter.get('/:id', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+invoicesRouter.get('/:id', authenticateToken, requirePermission('VIEW_INVOICES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const invoice = await prisma.invoice.findUnique({

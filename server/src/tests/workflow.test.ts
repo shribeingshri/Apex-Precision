@@ -1,7 +1,14 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
+import { Role } from '@prisma/client';
 import app from '../index';
 import { prisma } from '../utils/db';
+import { resetAllRateLimiters } from '../middleware/rateLimit';
+
+const runSuffix = crypto.randomBytes(4).toString('hex');
+const testPassword = `WfTest!${crypto.randomBytes(8).toString('hex')}9A`;
 
 let adminToken: string;
 let salesToken: string;
@@ -9,36 +16,43 @@ let opsToken: string;
 let employeeToken: string;
 let testClientId: string;
 let testProjectId: string;
+const createdUserIds: string[] = [];
 
 describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
   beforeAll(async () => {
-    // 1. Authenticate Admin
-    const adminRes = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'admin@mfgerp.com', password: 'password123' });
-    expect(adminRes.status).toBe(200);
-    adminToken = adminRes.body.token;
+    resetAllRateLimiters();
+    const passwordHash = await bcrypt.hash(testPassword, 10);
 
-    // 2. Authenticate Sales Manager
-    const salesRes = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'sales@mfgerp.com', password: 'password123' });
-    expect(salesRes.status).toBe(200);
-    salesToken = salesRes.body.token;
+    const fixtureRoles: Array<{ key: string; role: Role; name: string }> = [
+      { key: 'admin', role: Role.SUPER_ADMIN, name: 'Test Super Admin' },
+      { key: 'sales', role: Role.SALES_MANAGER, name: 'Test Sales Manager' },
+      { key: 'ops', role: Role.OPERATIONS_STAFF, name: 'Test Operations Staff' },
+      { key: 'emp', role: Role.EMPLOYEE, name: 'Test Employee' },
+    ];
 
-    // 3. Authenticate Operations Staff
-    const opsRes = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'ops@mfgerp.com', password: 'password123' });
-    expect(opsRes.status).toBe(200);
-    opsToken = opsRes.body.token;
+    for (const fixture of fixtureRoles) {
+      const email = `wf-${fixture.key}-${runSuffix}@apexprecision.test`;
+      const created = await prisma.user.create({
+        data: {
+          email,
+          fullName: fixture.name,
+          passwordHash,
+          role: fixture.role,
+          isActive: true,
+        },
+      });
+      createdUserIds.push(created.id);
 
-    // 4. Authenticate Employee
-    const empRes = await request(app)
-      .post('/api/auth/login')
-      .send({ email: 'employee@mfgerp.com', password: 'password123' });
-    expect(empRes.status).toBe(200);
-    employeeToken = empRes.body.token;
+      const loginRes = await request(app)
+        .post('/api/auth/login')
+        .send({ email, password: testPassword });
+      expect(loginRes.status).toBe(200);
+
+      if (fixture.key === 'admin') adminToken = loginRes.body.token;
+      if (fixture.key === 'sales') salesToken = loginRes.body.token;
+      if (fixture.key === 'ops') opsToken = loginRes.body.token;
+      if (fixture.key === 'emp') employeeToken = loginRes.body.token;
+    }
   });
 
   afterAll(async () => {
@@ -61,19 +75,18 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     const resProj = await request(app)
       .post('/api/projects')
       .set('Authorization', `Bearer ${employeeToken}`)
-      .send({ name: 'Hack Project' });
+      .send({ name: 'Unauthorized Project' });
     expect(resProj.status).toBe(403);
   });
 
   it('3. Lead Management & Conversion: Converts Lead to Client with audit link', async () => {
-    // Create Lead
     const leadRes = await request(app)
       .post('/api/leads')
       .set('Authorization', `Bearer ${salesToken}`)
       .send({
-        companyName: 'Apex Aero Technologies (Test Co)',
-        contactPerson: 'Sanjay Dutt',
-        email: 'sanjay@apexaero-test.com',
+        companyName: `Apex Aero Technologies (${runSuffix})`,
+        contactPerson: 'Sanjay Verma',
+        email: `sanjay.${runSuffix}@apexaero-test.com`,
         phone: '+91 99887 76655',
         productRequirement: 'Titanium Rotor Hubs',
         expectedQty: 500,
@@ -82,7 +95,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(leadRes.status).toBe(201);
     const leadId = leadRes.body.id;
 
-    // Convert Lead to Client
     const convertRes = await request(app)
       .post(`/api/leads/${leadId}/convert`)
       .set('Authorization', `Bearer ${salesToken}`);
@@ -92,7 +104,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
 
     testClientId = convertRes.body.client.id;
 
-    // Prevent duplicate conversion
     const duplicateRes = await request(app)
       .post(`/api/leads/${leadId}/convert`)
       .set('Authorization', `Bearer ${salesToken}`);
@@ -106,7 +117,7 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         clientId: testClientId,
-        name: 'Titanium Rotor Hub Production Order',
+        name: `Titanium Rotor Hub Order ${runSuffix}`,
         productName: 'Titanium Rotor Hub Grade 5',
         orderedQty: 500,
         uom: 'PCS',
@@ -137,8 +148,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(prodRes.status).toBe(201);
     expect(prodRes.body.producedQty).toBe(300);
 
-    // Over-production attempt exceeding 115% threshold (500 ordered -> max 575)
-    // 300 already produced + 400 = 700 (> 575)
     const overProdRes = await request(app)
       .post('/api/production')
       .set('Authorization', `Bearer ${opsToken}`)
@@ -154,7 +163,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
   });
 
   it('6. Quality Control Strict Reconciliation Rule: Inspected MUST equal Approved + Rejected + Rework', async () => {
-    // Invalid breakdown: 300 inspected, but 250 + 40 = 290 (10 missing)
     const invalidQcRes = await request(app)
       .post('/api/quality')
       .set('Authorization', `Bearer ${opsToken}`)
@@ -169,7 +177,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(invalidQcRes.status).toBe(400);
     expect(invalidQcRes.body.error).toBe('QC_RECONCILIATION_FAILED');
 
-    // Valid breakdown: 300 inspected = 285 approved + 10 rejected + 5 rework
     const validQcRes = await request(app)
       .post('/api/quality')
       .set('Authorization', `Bearer ${opsToken}`)
@@ -187,7 +194,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
   });
 
   it('7. Delivery Dispatch Validation: Rejects delivery exceeding available quality-approved units', async () => {
-    // Only 285 approved units exist. Attempting to dispatch 300 units must fail!
     const overDeliveryRes = await request(app)
       .post('/api/delivery')
       .set('Authorization', `Bearer ${opsToken}`)
@@ -201,7 +207,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(overDeliveryRes.status).toBe(400);
     expect(overDeliveryRes.body.error).toBe('INSUFFICIENT_APPROVED_UNITS');
 
-    // Valid dispatch: 150 units (< 285 approved)
     const validDelRes = await request(app)
       .post('/api/delivery')
       .set('Authorization', `Bearer ${opsToken}`)
@@ -217,7 +222,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
   });
 
   it('8. Financial Precision & Payments: Decimal invoicing, partial payments & outstanding balance recalculation', async () => {
-    // Invoice for the 150 dispatched units @ 5,000 INR = 750,000 + 18% GST (135,000) = 885,000.00
     const invRes = await request(app)
       .post('/api/invoices')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -240,8 +244,7 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(Number(invRes.body.outstandingBalance)).toBe(885000);
     const invoiceId = invRes.body.id;
 
-    // Partial Payment of 500,000 INR
-    const testIdempKey = 'IDEMP-TEST-' + Math.random().toString(36).substring(2, 10);
+    const testIdempKey = `IDEMP-TEST-${runSuffix}`;
     const payRes = await request(app)
       .post('/api/payments')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -250,7 +253,7 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
         amount: 500000,
         paymentDate: new Date().toISOString(),
         paymentMethod: 'BANK_TRANSFER',
-        transactionReference: 'NEFT-TEST-778899',
+        transactionReference: `NEFT-${runSuffix}`,
         idempotencyKey: testIdempKey,
       });
     expect(payRes.status).toBe(201);
@@ -258,7 +261,6 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(Number(payRes.body.updatedInvoice.amountReceived)).toBe(500000);
     expect(Number(payRes.body.updatedInvoice.outstandingBalance)).toBe(385000);
 
-    // Prevent duplicate payment with same idempotency key
     const duplicatePayRes = await request(app)
       .post('/api/payments')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -267,7 +269,7 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
         amount: 500000,
         paymentDate: new Date().toISOString(),
         paymentMethod: 'BANK_TRANSFER',
-        transactionReference: 'NEFT-TEST-778899',
+        transactionReference: `NEFT-${runSuffix}`,
         idempotencyKey: testIdempKey,
       });
     expect(duplicatePayRes.status).toBe(409);
@@ -279,9 +281,9 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
       .get('/api/dashboard/metrics')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(dashRes.status).toBe(200);
-    expect(dashRes.body.operational.totalUnitsOrdered).toBeGreaterThanOrEqual(5500); // 5000 benchmark + 500 test
+    expect(dashRes.body.operational.totalUnitsOrdered).toBeGreaterThanOrEqual(500);
     expect(dashRes.body.financial.totalInvoicedRevenue).toBeGreaterThan(0);
-    expect(dashRes.body.financial.totalCollectedRevenue).toBeGreaterThan(0);
+    expect(dashRes.body.financial.totalCollectedCash).toBeGreaterThan(0);
 
     const actRes = await request(app)
       .get('/api/activity')
@@ -291,4 +293,3 @@ describe('Manufacturing ERP End-to-End Business Rules & API Test Suite', () => {
     expect(actRes.body.length).toBeGreaterThan(0);
   });
 });
-

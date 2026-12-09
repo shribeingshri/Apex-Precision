@@ -9,7 +9,7 @@ function getParamId(req) {
     const { id } = req.params;
     return Array.isArray(id) ? id[0] : id;
 }
-exports.messagesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.messagesRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_MESSAGES'), async (req, res) => {
     try {
         const messages = await db_1.prisma.message.findMany({
             include: {
@@ -39,7 +39,7 @@ exports.messagesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'MESSAGES_FETCH_ERROR', message: err.message });
     }
 });
-exports.messagesRouter.post('/', auth_1.authenticateToken, async (req, res) => {
+exports.messagesRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('SEND_MESSAGES'), async (req, res) => {
     try {
         const { recipient, content, clientId, projectId, isInternal } = req.body;
         if (!content || typeof content !== 'string') {
@@ -83,7 +83,7 @@ exports.messagesRouter.post('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'MESSAGE_SEND_ERROR', message: err.message });
     }
 });
-exports.messagesRouter.get('/conversations', auth_1.authenticateToken, async (req, res) => {
+exports.messagesRouter.get('/conversations', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_MESSAGES'), async (req, res) => {
     try {
         const conversations = await db_1.prisma.conversation.findMany({
             include: {
@@ -102,7 +102,7 @@ exports.messagesRouter.get('/conversations', auth_1.authenticateToken, async (re
         res.status(500).json({ error: 'CONVERSATIONS_FETCH_ERROR', message: err.message });
     }
 });
-exports.messagesRouter.get('/conversations/:id/messages', auth_1.authenticateToken, async (req, res) => {
+exports.messagesRouter.get('/conversations/:id/messages', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_MESSAGES'), async (req, res) => {
     try {
         const id = getParamId(req);
         const messages = await db_1.prisma.message.findMany({
@@ -115,7 +115,7 @@ exports.messagesRouter.get('/conversations/:id/messages', auth_1.authenticateTok
         res.status(500).json({ error: 'MESSAGES_FETCH_ERROR', message: err.message });
     }
 });
-exports.messagesRouter.post('/conversations/:id/messages', auth_1.authenticateToken, async (req, res) => {
+exports.messagesRouter.post('/conversations/:id/messages', auth_1.authenticateToken, (0, auth_1.requirePermission)('SEND_MESSAGES'), async (req, res) => {
     try {
         const id = getParamId(req);
         const { content, isInternal } = req.body;

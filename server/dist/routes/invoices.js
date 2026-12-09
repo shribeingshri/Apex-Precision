@@ -28,7 +28,7 @@ const InvoiceCreateSchema = zod_1.z.object({
     paymentTerms: zod_1.z.string().default('Net 30 Days'),
     notes: zod_1.z.string().optional(),
 });
-exports.invoicesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.invoicesRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_INVOICES'), async (req, res) => {
     try {
         const { clientId, projectId, status } = req.query;
         const where = {};
@@ -54,7 +54,7 @@ exports.invoicesRouter.get('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'INVOICE_FETCH_ERROR', message: err.message });
     }
 });
-exports.invoicesRouter.get('/:id', auth_1.authenticateToken, async (req, res) => {
+exports.invoicesRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_INVOICES'), async (req, res) => {
     try {
         const id = getParamId(req);
         const invoice = await db_1.prisma.invoice.findUnique({

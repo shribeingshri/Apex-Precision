@@ -25,7 +25,7 @@ const DeliveryCreateSchema = z.object({
   notes: z.string().optional(),
 });
 
-deliveryRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+deliveryRouter.get('/', authenticateToken, requirePermission('VIEW_DELIVERY'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { projectId, status, clientId } = req.query;
     const where: any = {};

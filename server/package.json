@@ -10,6 +10,7 @@
     "db:migrate": "prisma migrate dev --name init",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
+    "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts",
     "test": "vitest run"
   },
   "dependencies": {

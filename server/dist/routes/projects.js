@@ -30,7 +30,7 @@ const ProjectCreateSchema = zod_1.z.object({
     notes: zod_1.z.string().optional(),
     assignedEmployeeIds: zod_1.z.array(zod_1.z.string()).optional(),
 });
-exports.projectsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.projectsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_PROJECTS'), async (req, res) => {
     try {
         const { status, clientId, search, includeArchived } = req.query;
         const where = {};
@@ -99,7 +99,7 @@ exports.projectsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'PROJECTS_FETCH_ERROR', message: err.message });
     }
 });
-exports.projectsRouter.get('/:id', auth_1.authenticateToken, async (req, res) => {
+exports.projectsRouter.get('/:id', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_PROJECTS'), async (req, res) => {
     try {
         const id = getParamId(req);
         const project = await db_1.prisma.project.findUnique({

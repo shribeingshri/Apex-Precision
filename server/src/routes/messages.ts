@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../utils/db';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateToken, requirePermission } from '../middleware/auth';
 
 export const messagesRouter = Router();
 
@@ -9,7 +9,7 @@ function getParamId(req: Request): string {
   return Array.isArray(id) ? id[0] : id;
 }
 
-messagesRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+messagesRouter.get('/', authenticateToken, requirePermission('VIEW_MESSAGES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const messages = await prisma.message.findMany({
       include: {
@@ -41,7 +41,7 @@ messagesRouter.get('/', authenticateToken, async (req: Request, res: Response): 
   }
 });
 
-messagesRouter.post('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+messagesRouter.post('/', authenticateToken, requirePermission('SEND_MESSAGES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { recipient, content, clientId, projectId, isInternal } = req.body;
     if (!content || typeof content !== 'string') {
@@ -91,7 +91,7 @@ messagesRouter.post('/', authenticateToken, async (req: Request, res: Response):
   }
 });
 
-messagesRouter.get('/conversations', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+messagesRouter.get('/conversations', authenticateToken, requirePermission('VIEW_MESSAGES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const conversations = await prisma.conversation.findMany({
       include: {
@@ -110,7 +110,7 @@ messagesRouter.get('/conversations', authenticateToken, async (req: Request, res
   }
 });
 
-messagesRouter.get('/conversations/:id/messages', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+messagesRouter.get('/conversations/:id/messages', authenticateToken, requirePermission('VIEW_MESSAGES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const messages = await prisma.message.findMany({
@@ -123,7 +123,7 @@ messagesRouter.get('/conversations/:id/messages', authenticateToken, async (req:
   }
 });
 
-messagesRouter.post('/conversations/:id/messages', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+messagesRouter.post('/conversations/:id/messages', authenticateToken, requirePermission('SEND_MESSAGES'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const { content, isInternal } = req.body;

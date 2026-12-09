@@ -21,7 +21,7 @@ const QualityInspectionSchema = z.object({
   status: z.nativeEnum(InspectionStatus).default(InspectionStatus.PASSED),
 });
 
-qualityRouter.get('/', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+qualityRouter.get('/', authenticateToken, requirePermission('VIEW_QUALITY'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { projectId, status } = req.query;
     const where: any = {};

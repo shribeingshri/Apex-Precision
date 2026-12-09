@@ -29,7 +29,7 @@ const PaymentRecordSchema = zod_1.z.object({
 const ReversePaymentSchema = zod_1.z.object({
     reason: zod_1.z.string().min(5, 'A clear reversal reason is required (min 5 characters)'),
 });
-exports.paymentsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.paymentsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_PAYMENTS'), async (req, res) => {
     try {
         const { clientId, invoiceId, status } = req.query;
         const where = {};
@@ -221,7 +221,7 @@ exports.paymentsRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePer
         res.status(500).json({ error: 'PAYMENT_RECORD_ERROR', message: err.message });
     }
 });
-exports.paymentsRouter.post('/:id/reverse', auth_1.authenticateToken, (0, auth_1.requirePermission)('RECORD_PAYMENTS'), async (req, res) => {
+exports.paymentsRouter.post('/:id/reverse', auth_1.authenticateToken, (0, auth_1.requirePermission)('REVERSE_PAYMENTS'), async (req, res) => {
     try {
         const { reason } = ReversePaymentSchema.parse(req.body);
         const payment = await db_1.prisma.payment.findUnique({ where: { id: String(req.params.id) } });

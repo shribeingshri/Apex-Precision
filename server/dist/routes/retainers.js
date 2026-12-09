@@ -22,7 +22,7 @@ const RetainerSchema = zod_1.z.object({
     status: zod_1.z.nativeEnum(client_1.RetainerStatus).default(client_1.RetainerStatus.ACTIVE),
     notes: zod_1.z.string().optional(),
 });
-exports.retainersRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.retainersRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_RETAINERS'), async (req, res) => {
     try {
         const { status, clientId } = req.query;
         const where = {};

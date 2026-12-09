@@ -29,7 +29,7 @@ const LeadCreateSchema = z.object({
   status: z.nativeEnum(LeadStatus).optional(),
 });
 
-leadsRouter.get('/', authenticateToken, requirePermission('MANAGE_LEADS'), async (req: Request, res: Response): Promise<void> => {
+leadsRouter.get('/', authenticateToken, requirePermission('VIEW_LEADS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, search } = req.query;
     const where: any = {};
@@ -66,7 +66,7 @@ leadsRouter.get('/', authenticateToken, requirePermission('MANAGE_LEADS'), async
   }
 });
 
-leadsRouter.get('/:id', authenticateToken, requirePermission('MANAGE_LEADS'), async (req: Request, res: Response): Promise<void> => {
+leadsRouter.get('/:id', authenticateToken, requirePermission('VIEW_LEADS'), async (req: Request, res: Response): Promise<void> => {
   try {
     const id = getParamId(req);
     const lead = await prisma.lead.findUnique({

@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 
 export const AppLayout: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -47,48 +47,48 @@ export const AppLayout: React.FC = () => {
     {
       group: 'WORKSPACE',
       items: [
-        { label: 'Overview', path: '/', icon: LayoutDashboard },
-        { label: 'Leads', path: '/leads', icon: Target },
-        { label: 'Clients', path: '/clients', icon: Users },
-        { label: 'Projects', path: '/projects', icon: Briefcase },
+        { label: 'Overview', path: '/', icon: LayoutDashboard, restricted: !hasPermission('VIEW_DASHBOARD') },
+        { label: 'Leads', path: '/leads', icon: Target, restricted: !hasPermission('VIEW_LEADS') },
+        { label: 'Clients', path: '/clients', icon: Users, restricted: !hasPermission('VIEW_CLIENTS') },
+        { label: 'Projects', path: '/projects', icon: Briefcase, restricted: !hasPermission('VIEW_PROJECTS') },
       ],
     },
     {
       group: 'DELIVERY',
       items: [
-        { label: 'Delivery Management', path: '/delivery', icon: Truck },
-        { label: 'Messages', path: '/messages', icon: MessageSquare },
+        { label: 'Delivery Management', path: '/delivery', icon: Truck, restricted: !hasPermission('VIEW_DELIVERY') },
+        { label: 'Messages', path: '/messages', icon: MessageSquare, restricted: !hasPermission('VIEW_MESSAGES') },
       ],
     },
     {
       group: 'FINANCE',
       items: [
-        { label: 'Billing & Invoices', path: '/billing', icon: FileText },
-        { label: 'Payments', path: '/payments', icon: CreditCard },
-        { label: 'Expenses', path: '/expenses', icon: Receipt },
-        { label: 'Payroll', path: '/payroll', icon: Wallet, restricted: !['SUPER_ADMIN', 'MANAGEMENT', 'FINANCE_MANAGER'].includes(user?.role || '') },
-        { label: 'Retainers', path: '/retainers', icon: Clock },
+        { label: 'Billing & Invoices', path: '/billing', icon: FileText, restricted: !hasPermission('VIEW_INVOICES') },
+        { label: 'Payments', path: '/payments', icon: CreditCard, restricted: !hasPermission('VIEW_PAYMENTS') },
+        { label: 'Expenses', path: '/expenses', icon: Receipt, restricted: !hasPermission('VIEW_EXPENSES') },
+        { label: 'Payroll', path: '/payroll', icon: Wallet, restricted: !hasPermission('VIEW_PAYROLL') },
+        { label: 'Retainers', path: '/retainers', icon: Clock, restricted: !hasPermission('VIEW_RETAINERS') },
       ],
     },
     {
       group: 'OPERATIONS',
       items: [
-        { label: 'Manufacturing', path: '/manufacturing', icon: Factory },
-        { label: 'Quality Control', path: '/quality', icon: ShieldCheck },
-        { label: 'Employees & Tasks', path: '/tasks', icon: CheckSquare },
-        { label: 'Email Logs', path: '/email-logs', icon: Mail },
-        { label: 'Activity Stream', path: '/activity', icon: History },
-        { label: 'Reports & Analytics', path: '/reports', icon: BarChart3 },
+        { label: 'Manufacturing', path: '/manufacturing', icon: Factory, restricted: !hasPermission('VIEW_PRODUCTION') },
+        { label: 'Quality Control', path: '/quality', icon: ShieldCheck, restricted: !hasPermission('VIEW_QUALITY') },
+        { label: 'Employees & Tasks', path: '/tasks', icon: CheckSquare, restricted: !hasPermission('VIEW_TASKS') },
+        { label: 'Email Logs', path: '/email-logs', icon: Mail, restricted: !hasPermission('VIEW_EMAIL_LOGS') },
+        { label: 'Activity Stream', path: '/activity', icon: History, restricted: !hasPermission('VIEW_ACTIVITY_LOGS') },
+        { label: 'Reports & Analytics', path: '/reports', icon: BarChart3, restricted: !hasPermission('VIEW_REPORTS') },
       ],
     },
     {
       group: 'ADMINISTRATION',
       items: [
-        { label: 'Team & RBAC', path: '/employees', icon: UserCheck },
-        { label: 'System Settings', path: '/settings', icon: Settings, restricted: !['SUPER_ADMIN', 'MANAGEMENT'].includes(user?.role || '') },
+        { label: 'Team & RBAC', path: '/employees', icon: UserCheck, restricted: !hasPermission('VIEW_EMPLOYEES') && !hasPermission('VIEW_USERS') },
+        { label: 'Security & Settings', path: '/settings', icon: Settings, restricted: false },
       ],
     },
-  ];
+  ].filter((sec) => sec.items.some((item) => !item.restricted));
 
   return (
     <div className="flex h-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">

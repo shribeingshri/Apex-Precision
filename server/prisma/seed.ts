@@ -1,10 +1,18 @@
+import crypto from 'crypto';
 import { PrismaClient, Role, LeadStatus, ClientStatus, ProjectPriority, ProjectStatus, InspectionStatus, DeliveryStatus, InvoiceStatus, PaymentMethod, PaymentStatus, ExpenseCategory, ExpenseApprovalStatus, PayrollStatus, RetainerStatus, BillingFrequency, TaskPriority, TaskStatus, EmailStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding Manufacturing ERP Database...');
+  if (process.env.NODE_ENV === 'production') {
+    console.error(
+      '[SECURITY BLOCK] Demo database seeding is prohibited when NODE_ENV=production. Use bootstrap:admin to provision the initial administrator.'
+    );
+    process.exit(1);
+  }
+
+  console.log(`[DEV/TEST ONLY] Seeding Manufacturing ERP Database (NODE_ENV=${process.env.NODE_ENV || 'development'})...`);
 
   // 1. System Settings
   const settings = [
@@ -46,8 +54,16 @@ async function main() {
     deptMap[d.name] = dept.id;
   }
 
-  // 3. Employees & Users for each Role
-  const passwordHash = await bcrypt.hash('password123', 10);
+  // 3. Employees & Users for each Role (development/staging fixture accounts only)
+  const rawSeedPassword =
+    process.env.SEED_DEV_PASSWORD ||
+    `DevOnly!${crypto.randomBytes(9).toString('base64url')}9`;
+  if (!process.env.SEED_DEV_PASSWORD) {
+    console.log(
+      '[DEV SEED] SEED_DEV_PASSWORD not set; generated ephemeral password for seeded dev accounts (set SEED_DEV_PASSWORD in local .env to choose a known dev password).'
+    );
+  }
+  const passwordHash = await bcrypt.hash(rawSeedPassword, 12);
 
   const employeesData = [
     {

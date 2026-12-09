@@ -4,10 +4,11 @@ exports.settingsRouter = void 0;
 const express_1 = require("express");
 const db_1 = require("../utils/db");
 const auth_1 = require("../middleware/auth");
-const client_1 = require("@prisma/client");
+const zod_1 = require("zod");
 const audit_1 = require("../utils/audit");
 exports.settingsRouter = (0, express_1.Router)();
-exports.settingsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+const SettingEntryValueSchema = zod_1.z.union([zod_1.z.string().max(1000), zod_1.z.number(), zod_1.z.boolean()]);
+exports.settingsRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_SETTINGS'), async (_req, res) => {
     try {
         const settings = await db_1.prisma.systemSetting.findMany({
             orderBy: { key: 'asc' },
@@ -22,9 +23,11 @@ exports.settingsRouter.get('/', auth_1.authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'SETTINGS_ERROR', message: err.message });
     }
 });
-exports.settingsRouter.post('/', auth_1.authenticateToken, (0, auth_1.requireRole)([client_1.Role.SUPER_ADMIN, client_1.Role.MANAGEMENT]), async (req, res) => {
+exports.settingsRouter.post('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_SETTINGS'), async (req, res) => {
     try {
-        const entries = Object.entries(req.body || {});
+        const bodySchema = zod_1.z.record(zod_1.z.string().min(1).max(100), SettingEntryValueSchema);
+        const parsed = bodySchema.parse(req.body || {});
+        const entries = Object.entries(parsed);
         for (const [key, value] of entries) {
             if (value === undefined || value === null)
                 continue;
@@ -46,10 +49,14 @@ exports.settingsRouter.post('/', auth_1.authenticateToken, (0, auth_1.requireRol
         res.json({ success: true, updated: entries.length });
     }
     catch (err) {
+        if (err instanceof zod_1.z.ZodError) {
+            res.status(400).json({ error: 'VALIDATION_ERROR', details: err.errors });
+            return;
+        }
         res.status(500).json({ error: 'SETTING_UPDATE_ERROR', message: err.message });
     }
 });
-exports.settingsRouter.put('/:key', auth_1.authenticateToken, (0, auth_1.requireRole)([client_1.Role.SUPER_ADMIN, client_1.Role.MANAGEMENT]), async (req, res) => {
+exports.settingsRouter.put('/:key', auth_1.authenticateToken, (0, auth_1.requirePermission)('MANAGE_SETTINGS'), async (req, res) => {
     try {
         const { value, description } = req.body;
         const rawKey = req.params.key;

@@ -1,0 +1,87 @@
+name: Apex Precision ERP — CI & Security Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-test:
+    name: Typecheck, Migration, Security & E2E Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: erp_ci_user
+          POSTGRES_PASSWORD: erp_ci_ephemeral_db_password
+          POSTGRES_DB: mfg_erp_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U erp_ci_user -d mfg_erp_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://erp_ci_user:erp_ci_ephemeral_db_password@localhost:5432/mfg_erp_test?schema=public
+      JWT_SECRET: ci_ephemeral_64_char_test_jwt_secret_9f8e7d6c5b4a3210fedcba987654
+      BOOTSTRAP_SETUP_TOKEN: ci_ephemeral_bootstrap_token_1234567890
+      CORS_ORIGIN: http://localhost:5173
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: 1. Install dependencies
+        run: npm ci
+
+      - name: 2. Secret & demo-credential hygiene check
+        run: |
+          echo "Checking source code for forbidden hardcoded credentials or secrets..."
+          if grep -rnE --exclude-dir=tests --exclude=env.ts "password123|manufacturing_erp_enterprise_jwt_super_secret_key_2026" server/src server/prisma client/src render.yaml README.md IMPLEMENTATION_STATUS.md; then
+            echo "ERROR: Hardcoded credential or fallback JWT secret detected!"
+            exit 1
+          fi
+          if git ls-files --error-unmatch server/.env >/dev/null 2>&1; then
+            echo "ERROR: server/.env must never be tracked in Git!"
+            exit 1
+          fi
+
+      - name: 3. Validate database migrations
+        run: npm --workspace=server exec -- prisma migrate deploy
+
+      - name: 4. Verify production seed guard blocks NODE_ENV=production
+        run: |
+          if NODE_ENV=production npm run db:seed; then
+            echo "ERROR: db:seed did not block execution when NODE_ENV=production!"
+            exit 1
+          fi
+          echo "Production seed guard verified."
+
+      - name: 5. TypeScript type checking (Server & Client)
+        run: |
+          npx tsc -p server/tsconfig.json --noEmit
+          npx tsc -p client/tsconfig.json --noEmit
+
+      - name: 6. Run unit, security & E2E integration tests
+        run: npm test
+
+      - name: 7. Production build verification
+        run: npm run build
+
+      - name: 8. Production dependency critical vulnerability scan
+        run: npm audit --omit=dev --audit-level=critical

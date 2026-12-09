@@ -21,7 +21,7 @@ const QualityInspectionSchema = zod_1.z.object({
     notes: zod_1.z.string().optional(),
     status: zod_1.z.nativeEnum(client_1.InspectionStatus).default(client_1.InspectionStatus.PASSED),
 });
-exports.qualityRouter.get('/', auth_1.authenticateToken, async (req, res) => {
+exports.qualityRouter.get('/', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_QUALITY'), async (req, res) => {
     try {
         const { projectId, status } = req.query;
         const where = {};

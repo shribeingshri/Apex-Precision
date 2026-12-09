@@ -34,7 +34,7 @@
 | **Strict QC Reconciliation** | Server-side mathematical invariant in `routes/quality.ts` | Guarantees `Inspected == Approved + Rejected + Rework` and caps inspections at uninspected produced stock |
 | **Quality-Gated Logistics** | Transactional stock reservation in `routes/delivery.ts` | Prevents dispatching uninspected, rejected, or over-allocated inventory beyond approved/ordered thresholds |
 | **Idempotent Settlements** | Unique `idempotencyKey` constraint + atomic `PaymentAllocation` | Rejects duplicate payment replays (`409 Conflict`) and supports transactional payment reversals |
-| **Defense-in-Depth RBAC** | 7 `Role` tiers × 21 `Permission` flags + field-level sanitization | Enforces route authorization (`403 Forbidden`) and strips `basicSalary` from non-privileged API payloads |
+| **Defense-in-Depth RBAC** | 7 `Role` tiers × 47 `Permission` flags + department/facility scoping + `PermissionAuditLog` | Enforces middleware & service-layer authorization (`403 Forbidden`), invitation-only onboarding, and salary redaction |
 | **Append-Only Audit Trail** | `ActivityLog` emitter across mutations & auth events | Persists actor, entity, action, details, timestamp, and client IP for forensic traceability |
 
 ---
@@ -67,7 +67,7 @@ flowchart TB
         Ops["Telemetry & Exports<br/>dashboard • reports • export (CSV) • tasks • messages • email-logs • activity • settings"]
     end
 
-    subgraph Data["PostgreSQL + Prisma ORM (26 Models, 18 Enums)"]
+    subgraph Data["PostgreSQL + Prisma ORM (30 Models, 18 Enums)"]
         TX["prisma.$transaction() ACID Boundaries"]
         Dec["Decimal.js Base-10 Engine"]
         Audit["Append-Only ActivityLog & SIMULATED EmailLog"]
@@ -149,14 +149,14 @@ Enforces composite uniqueness `@@unique([employeeId, payrollPeriod])` (`YYYY-MM`
 
 ## 🗄 Relational Database Topology
 
-The PostgreSQL schema ([`server/prisma/schema.prisma`](server/prisma/schema.prisma)) defines **26 relational models** and **18 strict enums** with foreign-key cascades, soft-archival flags (`isArchived`, `archivedAt`), and indexed lookup keys.
+The PostgreSQL schema ([`server/prisma/schema.prisma`](server/prisma/schema.prisma)) defines **30 relational models** and **18 strict enums** with foreign-key cascades, soft-archival flags (`isArchived`, `archivedAt`), and indexed lookup keys.
 
 <details>
-<summary><strong>Inspect Full 26-Model Schema Inventory & Entity Relationships</strong></summary>
+<summary><strong>Inspect Full 30-Model Schema Inventory & Entity Relationships</strong></summary>
 
 | Domain | Models | Key Constraints & Indexes |
 | :--- | :--- | :--- |
-| **Auth & Governance** | `User`, `Notification`, `ActivityLog`, `SystemSetting` | `User.email` unique, `User.employeeId` 1:1 unique, brute-force `failedLoginAttempts` & `lockedUntil`, `SystemSetting.key` unique |
+| **Auth, Sessions & Governance** | `User`, `Session`, `UserInvitation`, `PasswordResetToken`, `PermissionAuditLog`, `Notification`, `ActivityLog`, `SystemSetting` | `Session.refreshTokenHash` unique + `tokenFamily` rotation, `UserInvitation.tokenHash` unique, AES-256-GCM encrypted MFA secrets, `PermissionAuditLog` RBAC ledger |
 | **HR & Org Hierarchy** | `Department`, `Employee` | Self-referential `ManagerSubordinates` hierarchy, `Employee.basicSalary` `Decimal(12,2)` |
 | **CRM & Contracts** | `Lead`, `Client`, `ClientContact`, `Retainer` | 1:1 `Lead.convertedClientId` conversion lock, `Client.isArchived` soft-delete, `Retainer` margin tracking |
 | **Manufacturing & QC** | `Project`, `ProjectAssignment`, `ProductionRecord`, `QualityInspection` | `@@unique([projectId, employeeId])` assignment, `batchNumber` & `inspectionNumber` unique |
@@ -191,34 +191,22 @@ erDiagram
 
 ## 🔐 Security & RBAC Permission Matrix
 
-### Authentication Hardening (`server/src/routes/auth.ts` & `middleware/auth.ts`)
-* **Cryptographic Hashing:** Passwords hashed via `bcryptjs` (cost factor `12` on registration, admin creation, and password rotation).
-* **Strong Password Policy (Zod):** Minimum 8 characters with uppercase, lowercase, numeric, and special character enforcement.
-* **Brute-Force Lockout:** 5 consecutive failed logins trigger a **5-minute account lock** (`429 ACCOUNT_LOCKED`) with remaining-seconds telemetry and `ActivityLog` recording (`LOGIN_FAILED` / `ACCOUNT_LOCKED`).
-* **Stateless + Stateful JWT Verification:** Tokens carry `{ id, email, role }` (`12h` default, `7d` with `rememberMe`), and `authenticateToken` re-verifies `user.isActive` against PostgreSQL on every protected request.
+### Authentication & Session Hardening (`server/src/config/env.ts`, `routes/auth.ts`, `middleware/auth.ts`)
+* **Fail-Fast Secret Management:** Startup validation (`validateEnv`) rejects missing, `< 32`-character, or placeholder `JWT_SECRET` values; `server/.env` is excluded from Git in favor of [`server/.env.example`](server/.env.example).
+* **Short-Lived Access JWTs & Rotating Refresh Sessions:** `15m` session-bound access tokens (`sid`) paired with opaque 384-bit refresh tokens stored only as SHA-256 hashes in `Session` and delivered via `HttpOnly; SameSite=Strict` cookies. Replaying a rotated refresh token triggers **token-reuse detection** (`401 TOKEN_REUSE_DETECTED`) and revokes the entire `tokenFamily`.
+* **Optional RFC 6238 TOTP Multi-Factor Authentication:** Authenticator setup (`/api/auth/mfa/setup`, `/enable`, `/disable`) with AES-256-GCM encrypted secrets at rest and 8 single-use hashed recovery backup codes.
+* **Invitation-Only Onboarding & Bootstrap Admin:** Unrestricted public self-registration is disabled (`403 PUBLIC_REGISTRATION_DISABLED`). Initial provisioning uses `POST /api/auth/bootstrap-admin` (gated by `BOOTSTRAP_SETUP_TOKEN` when `userCount === 0`) or `npm run bootstrap:admin --workspace=server`; subsequent personnel onboard via single-use SHA-256 hashed `UserInvitation` tokens.
+* **Rate Limiting, Progressive Lockout & Headers:** Sliding-window IP rate limiters, timing-equalized bcrypt checks, progressive 15-minute account lockouts after 5 failed attempts, strict Helmet CSP/HSTS/Frameguard headers, input sanitization, and 256 KB JSON body limits.
 
-### 7-Role × 21-Permission Matrix (`server/src/utils/rbac.ts`)
+### 7-Role × 47-Permission Granular RBAC & Organizational Scoping (`server/src/utils/rbac.ts`, `services/authorization.ts`)
 
-| Permission | `SUPER_ADMIN` | `MANAGEMENT` | `FINANCE_MANAGER` | `PROJECT_MANAGER` | `SALES_MANAGER` | `OPERATIONS_STAFF` | `EMPLOYEE` |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `VIEW_DASHBOARD` / `VIEW_ACTIVITY_LOGS` | ✅ | ✅ | ✅ | ✅ | ✅ | — | — |
-| `VIEW_REPORTS` / `MANAGE_CLIENTS` / `MANAGE_RETAINERS` | ✅ | ✅ | ✅ | — | ✅ *(No Reports)* | — | — |
-| `MANAGE_LEADS` | ✅ | ✅ | — | — | ✅ | — | — |
-| `MANAGE_PROJECTS` | ✅ | ✅ | — | ✅ | — | — | — |
-| `RECORD_PRODUCTION` / `RECORD_QUALITY` / `MANAGE_DELIVERY` | ✅ | ✅ | — | ✅ | — | ✅ | — |
-| `MANAGE_INVOICES` / `RECORD_PAYMENTS` / `VIEW_PAYROLL` | ✅ | ✅ | ✅ | — | — | — | — |
-| `MANAGE_PAYROLL` | ✅ | — | ✅ | — | — | — | — |
-| `APPROVE_EXPENSES` | ✅ | — | — | — | — | — | — |
-| `MANAGE_EXPENSES` / `SEND_MESSAGES` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `MANAGE_TASKS` | ✅ | ✅ | — | ✅ | — | ✅ | ✅ |
-| `MANAGE_EMPLOYEES` | ✅ | ✅ | — | — | — | — | — |
-| `MANAGE_SETTINGS` / `MANAGE_USERS` | ✅ | *(Settings only)* | — | — | — | — | — |
+Permissions separate `VIEW_*`, `MANAGE_*`, `APPROVE_*`, `REVERSE_*`, `ARCHIVE_*`, and `EXPORT_*` capabilities across all 21 API routers and are enforced at both middleware (`requirePermission`) and service layers (`assertPermission`, `assertOrganizationalScope` for `departmentScopeId`, `facilityCode`, and `businessUnit`). Every role, scope, status, or invitation change writes an immutable `PermissionAuditLog` record.
 
 ---
 
 ## 📡 API Surface (21 Route Modules)
 
-All `/api/*` endpoints (except `/api/health`, `/api/auth/login`, and `/api/auth/register`) require `Authorization: Bearer <token>`.
+All `/api/*` endpoints (except `/api/health`, `/api/auth/bootstrap-status`, `/api/auth/bootstrap-admin`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/accept-invitation`, `/api/auth/forgot-password`, and `/api/auth/reset-password`) require a valid session-bound `Authorization: Bearer <access_token>`.
 
 <details>
 <summary><strong>Explore Complete REST Endpoint Inventory</strong></summary>
@@ -226,7 +214,7 @@ All `/api/*` endpoints (except `/api/health`, `/api/auth/login`, and `/api/auth/
 | Mount Path | Module | Key Operations & Business Behavior |
 | :--- | :--- | :--- |
 | `/api/health` | `index.ts` | System liveness probe (`{ status: 'ONLINE', timestamp }`) |
-| `/api/auth` | `auth.ts` | `POST /login`, `POST /register`, `POST /change-password`, `GET /me`, `GET/POST /users`, `PATCH /users/:id/status` |
+| `/api/auth` | `auth.ts` | `POST /login`, `POST /refresh`, `POST /logout`, `POST /logout-all`, `GET/DELETE /sessions`, `POST /mfa/{setup,enable,disable}`, `POST /invitations`, `POST /accept-invitation`, `POST /forgot-password`, `POST /reset-password`, `POST /bootstrap-admin`, `GET/POST /users`, `PATCH /users/:id/{status,role}`, `GET /permission-audits` |
 | `/api/dashboard` | `dashboard.ts` | `GET /metrics` — Operational KPIs, cash vs. invoiced monthly charts, overdue & dispatch alerts |
 | `/api/leads` | `leads.ts` | `GET/POST /`, `GET/PUT /:id`, `POST /:id/convert` (atomic Lead → Client + primary Contact) |
 | `/api/clients` | `clients.ts` | `GET/POST /`, `GET/PUT /:id`, `POST /:id/archive`, `POST /:id/restore` (non-destructive archival) |
@@ -245,7 +233,7 @@ All `/api/*` endpoints (except `/api/health`, `/api/auth/login`, and `/api/auth/
 | `/api/email-logs` | `email-logs.ts` | `GET /` — Outbound dispatch/invoice communication ledger (`SIMULATED` boundary without SMTP) |
 | `/api/activity` | `activity.ts` | `GET /` — Filterable append-only audit stream (up to 100 latest events) |
 | `/api/reports` | `reports.ts` | `GET /summary` — Per-project yield/cost breakdown, expenses by category, overall QC yield % |
-| `/api/export` | `export.ts` | `GET /invoices`, `GET /production`, `GET /deliveries` — Streaming RFC-4180 CSV downloads via `csv-stringify` |
+| `/api/export` | `export.ts` | `GET /invoices`, `GET /payments`, `GET /payroll`, `GET /clients`, `GET /production`, `GET /deliveries` — RBAC-gated & audited CSV downloads |
 | `/api/settings` | `settings.ts` | `GET/POST /`, `PUT /:key` — Key-value ERP configuration store (`SystemSetting`) |
 
 </details>
@@ -279,27 +267,35 @@ npm install
 
 ### 2. Configure Environment (`server/.env`)
 
+Copy [`server/.env.example`](server/.env.example) to `server/.env` and generate strong cryptographic secrets:
+
+```bash
+cp server/.env.example server/.env
+```
+
 ```env
 PORT=5001
 NODE_ENV=development
 DATABASE_URL="postgresql://<postgres_user>@localhost:5432/mfg_erp?schema=public"
-JWT_SECRET="replace_with_a_cryptographically_random_secret"
-CORS_ORIGIN="http://localhost:5173"
+JWT_SECRET="<64-hex-char-secret-from-openssl-rand-hex-32>"
+BOOTSTRAP_SETUP_TOKEN="<random-one-time-setup-token>"
+CORS_ORIGIN="http://localhost:5173,http://localhost:3000"
 ```
 
-*(Optional for split frontend hosting)* Configure `client/.env`:
-```env
-VITE_API_URL="http://localhost:5001"
-```
-
-### 3. Migrate & Seed PostgreSQL
+### 3. Migrate Database & Provision Initial Administrator
 
 ```bash
-# Apply Prisma schema migrations
-npx --prefix server prisma migrate deploy
+# Apply versioned Prisma schema migrations
+npm --workspace=server exec -- prisma migrate deploy
 
-# Populate departments, 7 role accounts, clients, project, batches, QC, delivery, invoice & audit logs
-npm run db:seed
+# Production / Clean Setup: Provision initial SUPER_ADMIN via CLI (only runs when 0 users exist)
+BOOTSTRAP_ADMIN_EMAIL="admin@yourcompany.com" \
+BOOTSTRAP_ADMIN_NAME="Plant Administrator" \
+BOOTSTRAP_ADMIN_PASSWORD="<StrongPassword!2026>" \
+npm run bootstrap:admin --workspace=server
+
+# Development Only (blocked automatically when NODE_ENV=production):
+SEED_DEV_PASSWORD="<DevStrongPassword!2026>" npm run db:seed
 ```
 
 ### 4. Run in Development or Unified Production Mode
@@ -315,33 +311,18 @@ npm start
 
 ---
 
-## 🔑 Seeded Demo Credentials
+## 🧪 Automated Security & E2E Integration Testing + CI/CD
 
-Default password across all seeded accounts in [`server/prisma/seed.ts`](server/prisma/seed.ts): `password123`
-
-| Role | Email | Primary Scope |
-| :--- | :--- | :--- |
-| **Super Admin** | `admin@apexprecision.com` | Full system control, user provisioning, RBAC & settings |
-| **Management (COO)** | `mgmt@apexprecision.com` | Executive analytics, operations & financial oversight |
-| **Finance Manager** | `finance@apexprecision.com` | Tax invoicing, payment reconciliation, reversals & payroll |
-| **Project Manager** | `pm@apexprecision.com` | Order setup, production scheduling, QC & dispatch |
-| **Sales Manager** | `sales@apexprecision.com` | Lead pipeline, client conversion & retainers |
-| **Operations Staff** | `ops@apexprecision.com` | Shop-floor batch logging, QC metrology & deliveries |
-| **Employee** | `employee@apexprecision.com` | Assigned tasks, expense claims & messaging |
-
----
-
-## 🧪 Automated E2E Integration Testing
-
-The integration suite in [`server/src/tests/workflow.test.ts`](server/src/tests/workflow.test.ts) exercises the Express app end-to-end against PostgreSQL via **Vitest + Supertest**:
+The self-contained test suites in [`server/src/tests/workflow.test.ts`](server/src/tests/workflow.test.ts) and [`server/src/tests/security.test.ts`](server/src/tests/security.test.ts) verify **18 end-to-end operational and security test cases** against PostgreSQL via **Vitest + Supertest**, enforced automatically on every push and pull request by [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 ```bash
 npm test
 ```
 
 <details>
-<summary><strong>Covered End-to-End Test Assertions (9 Cases)</strong></summary>
+<summary><strong>Covered Automated Test Assertions (18 Cases Across 2 Suites)</strong></summary>
 
+**Manufacturing & Financial Lifecycle (`workflow.test.ts` — 9 cases):**
 1. Rejects unauthenticated requests (`401 UNAUTHORIZED`).
 2. Enforces RBAC boundaries (`403 FORBIDDEN` for `EMPLOYEE` on `/api/payroll` and `POST /api/projects`).
 3. Lead creation, atomic Lead-to-Client conversion, and duplicate-conversion prevention (`400 ALREADY_CONVERTED`).
@@ -352,7 +333,16 @@ npm test
 8. `Decimal.js` GST invoicing, partial payment balance recalculation, and idempotency key replay rejection (`409 DUPLICATE_PAYMENT`).
 9. Real-time dashboard KPI aggregation and append-only `ActivityLog` verification.
 
-> **Note:** Ensure your database has the corresponding test credentials or seeded records before executing `npm test` against a live PostgreSQL instance.
+**Phase 1 Security, RBAC, Sessions & MFA (`security.test.ts` — 9 cases):**
+1. Startup `validateEnv` rejects missing, `< 32`-char, and forbidden placeholder `JWT_SECRET` values.
+2. Production seed guard blocks `prisma/seed.ts` execution when `NODE_ENV=production`.
+3. Blocks unrestricted public self-registration (`403 PUBLIC_REGISTRATION_DISABLED`).
+4. Locks down user directory, employee listings, financial views, invitations, permission audits, and CSV exports against unauthorized roles.
+5. Enforces service-layer organizational department scoping (`assertOrganizationalScope`).
+6. Verifies administrator-issued invitation lifecycle and blocks consumed-token replay (`400 INVALID_INVITATION`).
+7. Verifies refresh-token rotation, immediate access-token revocation on logout, and token-reuse family revocation (`401 TOKEN_REUSE_DETECTED`).
+8. Verifies RFC 6238 TOTP MFA setup, login challenge (`401 MFA_REQUIRED`), valid TOTP login, and single-use backup recovery codes.
+9. Verifies auditable role/scope updates (`PermissionAuditLog`), brute-force lockout (`429 ACCOUNT_LOCKED`), and Helmet/RateLimit security headers.
 
 </details>
 
@@ -360,10 +350,10 @@ npm test
 
 ## ☁️ Deployment Blueprints
 
-The repository ships production-ready deployment manifests for both unified and split-origin topologies:
+The repository ships production-ready deployment manifests for both unified and multi-service topologies:
 
 * **Vercel Multi-Service Deployment ([`vercel.json`](vercel.json)):** Deploys both `client` (`framework: "vite"`) and `server` (`framework: "express"`, `entrypoint: "src/index.ts"`) as independent services within a single Vercel project on one shared domain, routing `/api/(.*)` to `server` and `/(.*)` to `client` (with an internal SPA fallback to `/index.html`). Run locally with `vercel dev`.
-* **Render Full-Stack + Managed PostgreSQL ([`render.yaml`](render.yaml)):** Provisions a free-tier PostgreSQL database (`mfg_erp`), runs `npm install && npm run build`, executes `prisma migrate deploy && npm run db:seed`, and launches the unified Express server on port `10000` with auto-generated `JWT_SECRET`.
+* **Render Full-Stack + Managed PostgreSQL ([`render.yaml`](render.yaml)):** Provisions PostgreSQL (`mfg_erp`), runs `npm install && npm run build`, executes `prisma migrate deploy && npm start` (without running demo seeds in production), and auto-generates cryptographic `JWT_SECRET` and `BOOTSTRAP_SETUP_TOKEN` values.
 
 ---
 

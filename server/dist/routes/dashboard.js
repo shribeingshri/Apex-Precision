@@ -4,10 +4,12 @@ exports.dashboardRouter = void 0;
 const express_1 = require("express");
 const db_1 = require("../utils/db");
 const auth_1 = require("../middleware/auth");
+const authorization_1 = require("../services/authorization");
 const decimal_js_1 = require("decimal.js");
 exports.dashboardRouter = (0, express_1.Router)();
-exports.dashboardRouter.get('/metrics', auth_1.authenticateToken, async (req, res) => {
+exports.dashboardRouter.get('/metrics', auth_1.authenticateToken, (0, auth_1.requirePermission)('VIEW_DASHBOARD'), async (req, res) => {
     try {
+        (0, authorization_1.assertPermission)(req.user, 'VIEW_DASHBOARD');
         // 1. Projects Breakdown
         const projects = await db_1.prisma.project.findMany({
             where: { isArchived: false },
