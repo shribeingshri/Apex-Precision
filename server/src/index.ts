@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import path from 'path';
 
-import { env } from './config/env';
+import { env, envConfigurationError } from './config/env';
 import { createRateLimiter } from './middleware/rateLimit';
 import { sanitizeRequestInputs } from './middleware/security';
 import { authRouter } from './routes/auth';
@@ -96,6 +96,19 @@ app.use(
     keyPrefix: 'api-global',
   })
 );
+
+// Block all API routes with explicit 503 JSON if required Vercel env vars are not configured
+app.use('/api', (_req, res, next) => {
+  if (envConfigurationError) {
+    res.status(503).json({
+      error: 'SERVICE_MISCONFIGURED',
+      message:
+        'Server environment variables (DATABASE_URL, JWT_SECRET >= 32 chars) must be configured in Vercel Project Settings.',
+    });
+    return;
+  }
+  next();
+});
 
 // API Route Mounts
 app.use('/api/auth', authRouter);

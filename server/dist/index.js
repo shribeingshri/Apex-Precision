@@ -86,6 +86,17 @@ app.use('/api', (0, rateLimit_1.createRateLimiter)({
     max: 300,
     keyPrefix: 'api-global',
 }));
+// Block all API routes with explicit 503 JSON if required Vercel env vars are not configured
+app.use('/api', (_req, res, next) => {
+    if (env_1.envConfigurationError) {
+        res.status(503).json({
+            error: 'SERVICE_MISCONFIGURED',
+            message: 'Server environment variables (DATABASE_URL, JWT_SECRET >= 32 chars) must be configured in Vercel Project Settings.',
+        });
+        return;
+    }
+    next();
+});
 // API Route Mounts
 app.use('/api/auth', auth_1.authRouter);
 app.use('/api/dashboard', dashboard_1.dashboardRouter);

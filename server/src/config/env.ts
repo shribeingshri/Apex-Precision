@@ -96,4 +96,33 @@ export function validateEnv(rawEnv: NodeJS.ProcessEnv = process.env): ValidatedC
   };
 }
 
-export const env = validateEnv();
+export let envConfigurationError: string | null = null;
+
+function loadRuntimeEnv(): ValidatedConfig {
+  try {
+    return validateEnv();
+  } catch (err: any) {
+    // On standalone Node / CI / tests, fail fast immediately at startup
+    if (!process.env.VERCEL) {
+      throw err;
+    }
+    // On Vercel serverless cold-start, record error so /api/* returns structured 503 JSON
+    // rather than crashing module import; no secret fallback is permitted.
+    envConfigurationError = err?.message || 'Missing required environment variables.';
+    console.error(envConfigurationError);
+    return {
+      nodeEnv: 'production',
+      isProduction: true,
+      port: Number(process.env.PORT) || 5001,
+      databaseUrl: '',
+      accessTokenSecret: '',
+      refreshTokenSecret: '',
+      mfaEncryptionKey: Buffer.alloc(32),
+      accessTokenTtl: '15m',
+      refreshTokenTtlDays: 7,
+      corsOrigins: [],
+    };
+  }
+}
+
+export const env = loadRuntimeEnv();
