@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../services/api';
+import { API_BASE, apiRequest } from '../services/api';
 import { PayrollRecord, Employee } from '../types';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
@@ -72,7 +72,7 @@ export const Payroll: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    window.open('/api/export/payroll', '_blank');
+    window.open(`${API_BASE}/api/export/payroll`, '_blank');
   };
 
   return (

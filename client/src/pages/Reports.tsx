@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../services/api';
+import { API_BASE, apiRequest } from '../services/api';
 import { formatCurrency } from '../utils/format';
 import { BarChart3, Download, TrendingUp, Layers, Truck, Wallet, Printer } from 'lucide-react';
 
@@ -46,7 +46,7 @@ export const Reports: React.FC = () => {
       {/* CSV Downloads Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <a
-          href="/api/export/invoices"
+          href={`${API_BASE}/api/export/invoices`}
           target="_blank"
           rel="noreferrer"
           className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition flex items-center justify-between group shadow-sm"
@@ -59,7 +59,7 @@ export const Reports: React.FC = () => {
         </a>
 
         <a
-          href="/api/export/payments"
+          href={`${API_BASE}/api/export/payments`}
           target="_blank"
           rel="noreferrer"
           className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition flex items-center justify-between group shadow-sm"
@@ -72,7 +72,7 @@ export const Reports: React.FC = () => {
         </a>
 
         <a
-          href="/api/export/payroll"
+          href={`${API_BASE}/api/export/payroll`}
           target="_blank"
           rel="noreferrer"
           className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition flex items-center justify-between group shadow-sm"
@@ -85,7 +85,7 @@ export const Reports: React.FC = () => {
         </a>
 
         <a
-          href="/api/export/clients"
+          href={`${API_BASE}/api/export/clients`}
           target="_blank"
           rel="noreferrer"
           className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition flex items-center justify-between group shadow-sm"

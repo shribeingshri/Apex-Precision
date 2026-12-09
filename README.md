@@ -362,8 +362,8 @@ npm test
 
 The repository ships production-ready deployment manifests for both unified and split-origin topologies:
 
-* **Full-Stack + Managed PostgreSQL ([`render.yaml`](render.yaml)):** Provisions a free-tier PostgreSQL database (`mfg_erp`), runs `npm install && npm run build`, executes `prisma migrate deploy && npm run db:seed`, and launches the unified Express server on port `10000` with auto-generated `JWT_SECRET`.
-* **Standalone Edge SPA ([`vercel.json`](vercel.json)):** Builds the `client` workspace into `client/dist` with SPA catch-all rewrites (`/(.*) -> /index.html`). Set `VITE_API_URL` in Vercel environment variables to point to your Render backend URL.
+* **Vercel Multi-Service Deployment ([`vercel.json`](vercel.json)):** Deploys both `client` (`framework: "vite"`) and `server` (`framework: "express"`, `entrypoint: "src/index.ts"`) as independent services within a single Vercel project on one shared domain, routing `/api/(.*)` to `server` and `/(.*)` to `client` (with an internal SPA fallback to `/index.html`). Run locally with `vercel dev`.
+* **Render Full-Stack + Managed PostgreSQL ([`render.yaml`](render.yaml)):** Provisions a free-tier PostgreSQL database (`mfg_erp`), runs `npm install && npm run build`, executes `prisma migrate deploy && npm run db:seed`, and launches the unified Express server on port `10000` with auto-generated `JWT_SECRET`.
 
 ---
 
@@ -373,7 +373,7 @@ The repository ships production-ready deployment manifests for both unified and 
 Apex-Precision/
 ├── package.json                  # Root npm workspace scripts (dev, build, start, test, db:seed)
 ├── render.yaml                   # Render blueprint (Express + Postgres + migrations)
-├── vercel.json                   # Vercel SPA deployment configuration
+├── vercel.json                   # Vercel multi-service configuration (client + server)
 ├── IMPLEMENTATION_STATUS.md      # Phase-by-phase engineering status ledger
 ├── server/
 │   ├── prisma/

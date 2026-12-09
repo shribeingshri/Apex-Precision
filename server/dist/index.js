@@ -74,33 +74,42 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString(),
     });
 });
-// Serve frontend build if exists
-const clientDistPath = path_1.default.resolve(__dirname, '../../client/dist');
-app.use(express_1.default.static(clientDistPath, {
-    setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-            res.setHeader('Pragma', 'no-cache');
-            res.setHeader('Expires', '0');
-        }
-    }
-}));
-app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) {
-        return next();
-    }
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-    res.sendFile(path_1.default.join(clientDistPath, 'index.html'), (err) => {
-        if (err) {
-            res.status(404).send('Manufacturing ERP Client build not found');
-        }
+// Return JSON 404 for unmatched /api routes
+app.use('/api', (req, res) => {
+    res.status(404).json({
+        error: 'NOT_FOUND',
+        message: `API endpoint not found: ${req.method} ${req.originalUrl}`,
     });
 });
+// Serve frontend build locally/standalone when not running as an isolated Vercel service
+if (!process.env.VERCEL) {
+    const clientDistPath = path_1.default.resolve(__dirname, '../../client/dist');
+    app.use(express_1.default.static(clientDistPath, {
+        setHeaders: (res, filePath) => {
+            if (filePath.endsWith('.html')) {
+                res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+                res.setHeader('Pragma', 'no-cache');
+                res.setHeader('Expires', '0');
+            }
+        },
+    }));
+    app.get('*', (req, res, next) => {
+        if (req.path.startsWith('/api')) {
+            return next();
+        }
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        res.sendFile(path_1.default.join(clientDistPath, 'index.html'), (err) => {
+            if (err) {
+                res.status(404).send('Manufacturing ERP Client build not found');
+            }
+        });
+    });
+}
 // Central Error Handler
 app.use(error_1.errorHandler);
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && !process.env.VERCEL) {
     app.listen(PORT, () => {
         console.log(`[Manufacturing ERP] Server running on port ${PORT}`);
     });
