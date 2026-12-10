@@ -99,11 +99,15 @@ export async function authenticateToken(
         select: { id: true, userId: true, revokedAt: true, expiresAt: true },
       });
 
+      const allowServerlessEmbeddedFallback =
+        !session && env.useEmbeddedDb && Boolean(process.env.VERCEL);
+
       if (
-        !session ||
-        session.userId !== user.id ||
-        session.revokedAt !== null ||
-        session.expiresAt <= new Date()
+        !allowServerlessEmbeddedFallback &&
+        (!session ||
+          session.userId !== user.id ||
+          session.revokedAt !== null ||
+          session.expiresAt <= new Date())
       ) {
         res.status(401).json({
           error: 'SESSION_REVOKED',

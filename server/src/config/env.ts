@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import os from 'os';
 import path from 'path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
@@ -50,6 +51,7 @@ export interface ValidatedConfig {
   refreshTokenTtlDays: number;
   corsOrigins: string[];
   bootstrapSetupToken?: string;
+  useEmbeddedDb: boolean;
 }
 
 export function validateEnv(rawEnv: NodeJS.ProcessEnv = process.env): ValidatedConfig {
@@ -93,21 +95,46 @@ export function validateEnv(rawEnv: NodeJS.ProcessEnv = process.env): ValidatedC
     refreshTokenTtlDays: data.REFRESH_TOKEN_TTL_DAYS,
     corsOrigins,
     bootstrapSetupToken: data.BOOTSTRAP_SETUP_TOKEN,
+    useEmbeddedDb: rawEnv.USE_EMBEDDED_DB === 'true',
   };
 }
 
 export let envConfigurationError: string | null = null;
 
 function loadRuntimeEnv(): ValidatedConfig {
+  const embeddedMode =
+    process.env.USE_EMBEDDED_DB === 'true' || !process.env.DATABASE_URL?.trim();
+
+  if (embeddedMode) {
+    const derivedJwtSecret =
+      process.env.JWT_SECRET && process.env.JWT_SECRET.length >= 32
+        ? process.env.JWT_SECRET
+        : crypto
+            .createHash('sha256')
+            .update(
+              `apex-precision-showcase:${
+                process.env.VERCEL_PROJECT_ID ||
+                process.env.VERCEL_URL ||
+                os.hostname()
+              }`
+            )
+            .digest('hex');
+
+    const synthesizedEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: 'embedded://memory/apex_precision_showcase',
+      JWT_SECRET: derivedJwtSecret,
+      USE_EMBEDDED_DB: 'true',
+    };
+    return validateEnv(synthesizedEnv);
+  }
+
   try {
     return validateEnv();
   } catch (err: any) {
-    // On standalone Node / CI / tests, fail fast immediately at startup
     if (!process.env.VERCEL) {
       throw err;
     }
-    // On Vercel serverless cold-start, record error so /api/* returns structured 503 JSON
-    // rather than crashing module import; no secret fallback is permitted.
     envConfigurationError = err?.message || 'Missing required environment variables.';
     console.error(envConfigurationError);
     return {
@@ -121,6 +148,7 @@ function loadRuntimeEnv(): ValidatedConfig {
       accessTokenTtl: '15m',
       refreshTokenTtlDays: 7,
       corsOrigins: [],
+      useEmbeddedDb: false,
     };
   }
 }

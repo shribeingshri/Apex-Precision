@@ -172,6 +172,7 @@ app.use('/api/settings', settingsRouter);
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ONLINE',
+    storageMode: env.useEmbeddedDb ? 'EMBEDDED_SHOWCASE' : 'POSTGRESQL',
     timestamp: new Date().toISOString(),
   });
 });

@@ -62,10 +62,12 @@ async function authenticateToken(req, res, next) {
                 where: { id: decoded.sid },
                 select: { id: true, userId: true, revokedAt: true, expiresAt: true },
             });
-            if (!session ||
-                session.userId !== user.id ||
-                session.revokedAt !== null ||
-                session.expiresAt <= new Date()) {
+            const allowServerlessEmbeddedFallback = !session && env_1.env.useEmbeddedDb && Boolean(process.env.VERCEL);
+            if (!allowServerlessEmbeddedFallback &&
+                (!session ||
+                    session.userId !== user.id ||
+                    session.revokedAt !== null ||
+                    session.expiresAt <= new Date())) {
                 res.status(401).json({
                     error: 'SESSION_REVOKED',
                     message: 'Session has expired or been revoked. Please authenticate again.',

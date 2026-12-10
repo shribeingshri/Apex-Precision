@@ -53,7 +53,17 @@ export const Login: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [serverHealth, setServerHealth] = useState<'CHECKING' | 'ONLINE' | 'OFFLINE'>('CHECKING');
+  const [isShowcaseMode, setIsShowcaseMode] = useState<boolean>(false);
   const [systemInitialized, setSystemInitialized] = useState<boolean>(true);
+
+  const showcaseAccounts = [
+    { role: 'Super Admin', email: 'admin@apexprecision.com', scope: 'Full ERP, RBAC & Settings' },
+    { role: 'Project Manager', email: 'pm@apexprecision.com', scope: 'Projects, CNC & Dispatch' },
+    { role: 'Finance Manager', email: 'finance@apexprecision.com', scope: 'GST Invoices & Payroll' },
+    { role: 'Operations Staff', email: 'ops@apexprecision.com', scope: 'Batches & QC Metrology' },
+    { role: 'Sales Manager', email: 'sales@apexprecision.com', scope: 'Leads, Clients & Retainers' },
+    { role: 'Employee', email: 'employee@apexprecision.com', scope: 'Tasks & Expense Claims' },
+  ];
 
   useEffect(() => {
     fetch(`${API_BASE}/api/health`)
@@ -66,6 +76,11 @@ export const Login: React.FC = () => {
           throw new Error('Offline');
         }
         setServerHealth(data?.status === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+        if (data?.storageMode === 'EMBEDDED_SHOWCASE') {
+          setIsShowcaseMode(true);
+          setEmail((prev) => prev || 'admin@apexprecision.com');
+          setPassword((prev) => prev || 'Apex@2026!');
+        }
       })
       .catch(() => setServerHealth('OFFLINE'));
 
@@ -636,6 +651,38 @@ export const Login: React.FC = () => {
               </button>
             </form>
           </div>
+
+          {isShowcaseMode && mode === 'LOGIN' && (
+            <div className="mt-6 pt-5 border-t border-slate-800">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-semibold text-sky-400">
+                  Live Showcase Role Switcher (Embedded Store)
+                </span>
+                <span className="text-[11px] font-mono text-slate-400">Pass: Apex@2026!</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {showcaseAccounts.map((acc) => (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => {
+                      setEmail(acc.email);
+                      setPassword('Apex@2026!');
+                      setError(null);
+                    }}
+                    className={`p-2 rounded-xl border text-left transition ${
+                      email === acc.email
+                        ? 'border-sky-500/70 bg-sky-500/10 text-white'
+                        : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold truncate">{acc.role}</div>
+                    <div className="text-[10px] text-slate-400 truncate">{acc.scope}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 pt-4 border-t border-slate-800 text-[11px] text-slate-500 flex items-center justify-between">
             <span>Authorized personnel only. All access attempts are logged.</span>
