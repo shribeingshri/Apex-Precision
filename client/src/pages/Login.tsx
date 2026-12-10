@@ -58,8 +58,13 @@ export const Login: React.FC = () => {
   useEffect(() => {
     fetch(`${API_BASE}/api/health`)
       .then(async (res) => {
-        if (!res.ok) throw new Error('Offline');
-        const data = await parseJsonSafe(res);
+        const data = await parseJsonSafe(res).catch(() => null);
+        if (!res.ok) {
+          if (data?.error === 'SERVICE_MISCONFIGURED' && data?.message) {
+            setError(data.message);
+          }
+          throw new Error('Offline');
+        }
         setServerHealth(data?.status === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
       })
       .catch(() => setServerHealth('OFFLINE'));

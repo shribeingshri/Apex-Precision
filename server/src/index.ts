@@ -59,24 +59,59 @@ app.use(
   })
 );
 
-// Strict Origin Allowlist CORS
+// Strict Origin Allowlist + Same-Origin CORS
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow non-browser / same-origin requests with no Origin header
-      if (!origin) {
-        callback(null, true);
-        return;
-      }
-      if (env.corsOrigins.includes(origin) || (!env.isProduction && origin.startsWith('http://localhost:'))) {
-        callback(null, true);
-        return;
-      }
-      callback(Object.assign(new Error('Origin not permitted by CORS policy'), { status: 403, code: 'CORS_FORBIDDEN' }));
-    },
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  cors((req, callback) => {
+    const origin = req.header('Origin');
+    const baseOptions = {
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+    };
+
+    // Allow requests without an Origin header (e.g. curl, server-to-server, same-origin GET)
+    if (!origin) {
+      callback(null, { ...baseOptions, origin: false });
+      return;
+    }
+
+    let originHost = '';
+    try {
+      originHost = new URL(origin).host.toLowerCase();
+    } catch {
+      originHost = '';
+    }
+
+    const forwardedHost = (req.header('x-forwarded-host') || req.header('host') || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+
+    const vercelDeploymentHosts = [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ]
+      .filter((h): h is string => Boolean(h))
+      .map((h) => h.toLowerCase());
+
+    const isSameHost = Boolean(originHost && forwardedHost && originHost === forwardedHost);
+    const isVercelOwnHost = Boolean(originHost && vercelDeploymentHosts.includes(originHost));
+    const isConfiguredOrigin =
+      env.corsOrigins.includes(origin) ||
+      (!env.isProduction && origin.startsWith('http://localhost:'));
+
+    if (isSameHost || isVercelOwnHost || isConfiguredOrigin) {
+      callback(null, { ...baseOptions, origin: true });
+      return;
+    }
+
+    callback(
+      Object.assign(new Error('Origin not permitted by CORS policy'), {
+        status: 403,
+        code: 'CORS_FORBIDDEN',
+      })
+    );
   })
 );
 

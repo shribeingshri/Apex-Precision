@@ -417,6 +417,19 @@ describe('Phase 1 Security, RBAC, Session Rotation, Invitations & MFA Suite', ()
     expect(healthRes.headers['x-powered-by']).toBeUndefined();
     expect(healthRes.headers['ratelimit-limit']).toBeDefined();
 
+    // Same-origin POST (Safari/Chrome send Origin matching Host) must be permitted, while foreign Origin is blocked
+    const sameOriginRes = await request(app)
+      .get('/api/health')
+      .set('Host', 'apex-precision-teal.vercel.app')
+      .set('Origin', 'https://apex-precision-teal.vercel.app');
+    expect(sameOriginRes.status).toBe(200);
+
+    const foreignOriginRes = await request(app)
+      .get('/api/health')
+      .set('Host', 'apex-precision-teal.vercel.app')
+      .set('Origin', 'https://malicious-attacker.example.com');
+    expect(foreignOriginRes.status).toBe(403);
+
     // Brute-force account lockout check
     const lockTargetEmail = `lock-target-${runId}@apexprecision.test`;
     await prisma.user.create({
