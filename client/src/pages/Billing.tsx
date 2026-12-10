@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { API_BASE, apiRequest } from '../services/api';
+import { downloadCsv, apiRequest } from '../services/api';
 import { Invoice, Project, Client } from '../types';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
@@ -126,8 +126,12 @@ export const Billing: React.FC = () => {
     }
   };
 
-  const handleExportCSV = () => {
-    window.open(`${API_BASE}/api/export/invoices`, '_blank');
+  const handleExportCSV = async () => {
+    try {
+      await downloadCsv('/api/export/invoices', 'invoices_export.csv');
+    } catch (err: any) {
+      alert(err.message || 'Failed to export invoices CSV');
+    }
   };
 
   return (

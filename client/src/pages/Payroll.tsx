@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { API_BASE, apiRequest } from '../services/api';
+import { downloadCsv, apiRequest } from '../services/api';
 import { PayrollRecord, Employee } from '../types';
 import { Badge, getStatusBadgeVariant } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
@@ -71,8 +71,12 @@ export const Payroll: React.FC = () => {
     }
   };
 
-  const handleExportCSV = () => {
-    window.open(`${API_BASE}/api/export/payroll`, '_blank');
+  const handleExportCSV = async () => {
+    try {
+      await downloadCsv('/api/export/payroll', 'payroll_export.csv');
+    } catch (err: any) {
+      alert(err.message || 'Failed to export payroll CSV');
+    }
   };
 
   return (

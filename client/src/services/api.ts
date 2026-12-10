@@ -120,3 +120,50 @@ export async function apiRequest<T>(
 
   return parseJsonSafe(response);
 }
+
+export async function downloadCsv(
+  endpoint: string,
+  filename: string,
+  allowRetry = true
+): Promise<void> {
+  const token = getStoredAccessToken();
+  const headers: Record<string, string> = {};
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    headers,
+  });
+
+  if (response.status === 401 && allowRetry) {
+    const rotatedToken = await refreshAccessToken();
+    if (rotatedToken) {
+      return downloadCsv(endpoint, filename, false);
+    }
+  }
+
+  if (!response.ok) {
+    let errorMsg = 'Failed to download CSV export.';
+    try {
+      const errorData = await parseJsonSafe(response);
+      errorMsg = errorData.message || errorData.error || errorMsg;
+    } catch {
+      // ignore non-json error body
+    }
+    throw new Error(errorMsg);
+  }
+
+  const blob = await response.blob();
+  const objectUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(objectUrl);
+}

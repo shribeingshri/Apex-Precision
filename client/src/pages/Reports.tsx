@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { API_BASE, apiRequest } from '../services/api';
+import { downloadCsv, apiRequest } from '../services/api';
 import { formatCurrency } from '../utils/format';
 import { BarChart3, Download, TrendingUp, Layers, Truck, Wallet, Printer } from 'lucide-react';
 
@@ -45,57 +45,53 @@ export const Reports: React.FC = () => {
 
       {/* CSV Downloads Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <a
-          href={`${API_BASE}/api/export/invoices`}
-          target="_blank"
-          rel="noreferrer"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition flex items-center justify-between group shadow-sm"
+        <button
+          type="button"
+          onClick={() => downloadCsv('/api/export/invoices', 'invoices_export.csv').catch((e) => alert(e.message))}
+          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-sky-500/50 transition flex items-center justify-between group shadow-sm text-left"
         >
           <div>
             <div className="text-xs font-semibold text-white">Invoices Master Ledger</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Download full CSV table</div>
           </div>
           <Download className="w-4 h-4 text-sky-400 group-hover:scale-110 transition" />
-        </a>
+        </button>
 
-        <a
-          href={`${API_BASE}/api/export/payments`}
-          target="_blank"
-          rel="noreferrer"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition flex items-center justify-between group shadow-sm"
+        <button
+          type="button"
+          onClick={() => downloadCsv('/api/export/payments', 'payments_export.csv').catch((e) => alert(e.message))}
+          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition flex items-center justify-between group shadow-sm text-left"
         >
           <div>
             <div className="text-xs font-semibold text-white">Payments & Credits</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Download full CSV table</div>
           </div>
           <Download className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition" />
-        </a>
+        </button>
 
-        <a
-          href={`${API_BASE}/api/export/payroll`}
-          target="_blank"
-          rel="noreferrer"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition flex items-center justify-between group shadow-sm"
+        <button
+          type="button"
+          onClick={() => downloadCsv('/api/export/payroll', 'payroll_export.csv').catch((e) => alert(e.message))}
+          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-purple-500/50 transition flex items-center justify-between group shadow-sm text-left"
         >
           <div>
             <div className="text-xs font-semibold text-white">Payroll Disbursements</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Download full CSV table</div>
           </div>
           <Download className="w-4 h-4 text-purple-400 group-hover:scale-110 transition" />
-        </a>
+        </button>
 
-        <a
-          href={`${API_BASE}/api/export/clients`}
-          target="_blank"
-          rel="noreferrer"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition flex items-center justify-between group shadow-sm"
+        <button
+          type="button"
+          onClick={() => downloadCsv('/api/export/clients', 'clients_export.csv').catch((e) => alert(e.message))}
+          className="p-4 rounded-xl bg-slate-900 border border-slate-800 hover:border-amber-500/50 transition flex items-center justify-between group shadow-sm text-left"
         >
           <div>
             <div className="text-xs font-semibold text-white">Client Accounts Directory</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Download full CSV table</div>
           </div>
           <Download className="w-4 h-4 text-amber-400 group-hover:scale-110 transition" />
-        </a>
+        </button>
       </div>
 
       {/* Detailed Analysis Section */}
